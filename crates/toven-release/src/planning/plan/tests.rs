@@ -1555,13 +1555,24 @@ fn module_at_registry_max_is_a_reported_no_op() {
 
 #[test]
 fn offline_skips_the_registry_and_still_publishes() {
-    // Registry already reports 0.1.1, but --offline ignores the registry, so
-    // idempotency is not anchored on it and a publish is still proposed.
-    let target = FakeReleaseTarget::new().with_published_versions(vec![Version::new(0, 1, 1)]);
-    let overrides = BumpOverrides::new().with_offline(true);
-    let plan = plan_core(common_with_registry(), target, &overrides);
-    assert!(!plan.entries[0].up_to_date);
-    assert!(plan.entries[0].publish_needed);
+    for offline_flag in [false, true] {
+        let target = FakeReleaseTarget::new().with_published_versions(vec![Version::new(0, 12, 0)]);
+        let mut common = common_with_registry();
+        common.release.baseline = Some(toven_ports::BaselineSourceConfig::Registry);
+        common.release.offline = Some(!offline_flag);
+        let overrides = BumpOverrides::new().with_offline(offline_flag);
+        let plan = plan_core(common, target.clone(), &overrides);
+
+        assert_eq!(plan.entries[0].planned_version, Some(Version::new(0, 1, 1)));
+        assert!(!plan.entries[0].up_to_date);
+        assert!(plan.entries[0].publish_needed);
+        assert!(
+            !target
+                .calls()
+                .iter()
+                .any(|call| matches!(call, toven_testkit::ReleaseCall::PublishedVersions(_)))
+        );
+    }
 }
 
 #[test]
