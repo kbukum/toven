@@ -41,7 +41,7 @@ jobs:
           rustup override set "${RUST_VERSION}"
 
       - name: Cache Rust build artifacts
-        uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2.7.8
+        uses: Swatinem/rust-cache@df37377b3192c40600c03a34012e0a8131f55926 # v2.7.8
 
       - name: Run release dry run
         run: make release-dry-run
@@ -63,7 +63,7 @@ jobs:
           rustup override set "${RUST_VERSION}"
 
       - name: Cache Rust build artifacts
-        uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2.7.8
+        uses: Swatinem/rust-cache@df37377b3192c40600c03a34012e0a8131f55926 # v2.7.8
 
       - name: Install cargo-cyclonedx
         # Version-pinned but not `--locked`: cargo-cyclonedx 0.5.9's own
@@ -121,7 +121,7 @@ jobs:
 
     steps:
       - name: Install cosign
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: ${{ env.COSIGN_VERSION }}
 
