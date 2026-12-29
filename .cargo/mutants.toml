@@ -1,0 +1,15 @@
+# Mutation testing (`make mutants`, `.github/workflows/mutation.yml`) covers the
+# security-relevant modules: path containment, argv templating, subprocess
+# execution, and release integrity (checksums, signing, verification,
+# provenance).
+examine_globs = [
+    "crates/toven-model/src/identity/paths.rs",
+    "crates/toven-ports/src/template/*.rs",
+    "crates/toven-exec/src/*.rs",
+    "crates/toven-release/src/artifacts/checksums.rs",
+    "crates/toven-release/src/artifacts/sign.rs",
+    "crates/toven-release/src/artifacts/verify/*.rs",
+    "crates/toven-release/src/artifacts/provenance/*.rs",
+]
+test_tool = "nextest"
+additional_cargo_args = ["--locked"]
