@@ -19,15 +19,15 @@ use rskit_errors::{AppError, AppResult, ErrorCode};
 use rskit_process::{
     CapturedIo, ObservedIo, OutputObserver as ProcessOutputObserver, OutputPolicy,
     PersistentConfig, PersistentOutputObserver, PersistentReadiness, ProcessConfig, ProcessIo,
-    ProcessSpec, ProcessSupervisor, persistent_start_error_kind, run_with_cancel_supervised,
-    start_persistent_supervised,
+    ProcessSpec, ProcessSupervisor, ShutdownOutcome, persistent_start_error_kind,
+    run_with_cancel_supervised, start_persistent_supervised,
 };
 #[cfg(unix)]
 use rskit_process::{PtyIo, PtySize};
 use tokio_util::sync::CancellationToken;
 use toven_model::{ExecutionReadiness, OutputStream, UnitOutput};
 use toven_ports::{
-    CommandRunner, HeldProcess, Invocation, OutputObserver, RunOutcome, StartOutcome,
+    CommandRunner, HeldExit, HeldProcess, Invocation, OutputObserver, RunOutcome, StartOutcome,
 };
 
 /// Runs command invocations with `rskit-process`.
@@ -346,13 +346,15 @@ async fn start_persistent(
     // before the caller shuts the handle down must not drain the registration
     // and reap the child the caller still owns.
     let handle_supervisor = Arc::clone(&supervisor);
+    let stop = cancel.child_token();
+    let process_stop = stop.clone();
     let run = tokio::task::spawn_blocking(move || {
         start_persistent_supervised(
             &supervisor,
             &spec,
             &process_config,
             &persistent_config,
-            cancel,
+            process_stop,
         )
     })
     .await
@@ -364,6 +366,7 @@ async fn start_persistent(
             process: Box::new(ProcessHeldProcess {
                 unit_id,
                 process: Arc::new(Mutex::new(Some(run.process))),
+                stop,
                 _supervisor: handle_supervisor,
             }),
         }),
@@ -382,6 +385,8 @@ async fn start_persistent(
 struct ProcessHeldProcess {
     unit_id: String,
     process: Arc<Mutex<Option<rskit_process::PersistentProcess>>>,
+    /// Stops the process: the run's cancellation, or a waiting caller.
+    stop: CancellationToken,
     /// Keeps the injected supervisor's registry alive for as long as the caller
     /// holds this handle. A supervised persistent process owns no supervisor of
     /// its own, so without this the runner's supervisor could drop first, and
@@ -390,21 +395,52 @@ struct ProcessHeldProcess {
     _supervisor: Arc<ProcessSupervisor>,
 }
 
+impl ProcessHeldProcess {
+    fn take(&self) -> AppResult<Option<rskit_process::PersistentProcess>> {
+        Ok(self
+            .process
+            .lock()
+            .map_err(|_| AppError::new(ErrorCode::Internal, "persistent process lock poisoned"))?
+            .take())
+    }
+
+    /// How the process ended, given whether Toven stopped it.
+    fn exit(&self, stopped: bool, result: &rskit_process::ProcessResult) -> HeldExit {
+        if stopped || self.stop.is_cancelled() {
+            HeldExit::Stopped
+        } else {
+            HeldExit::Exited {
+                exit_code: result.exit_code,
+            }
+        }
+    }
+}
+
 impl HeldProcess for ProcessHeldProcess {
     fn unit_id(&self) -> &str {
         &self.unit_id
     }
 
-    fn shutdown(self: Box<Self>) -> AppResult<()> {
-        let process = self
-            .process
-            .lock()
-            .map_err(|_| AppError::new(ErrorCode::Internal, "persistent process lock poisoned"))?
-            .take();
-        if let Some(process) = process {
-            process.shutdown()?;
-        }
-        Ok(())
+    fn stopper(&self) -> CancellationToken {
+        self.stop.clone()
+    }
+
+    fn wait(self: Box<Self>) -> AppResult<HeldExit> {
+        let Some(process) = self.take()? else {
+            return Ok(HeldExit::Stopped);
+        };
+        let result = process.wait()?;
+        Ok(self.exit(result.cancelled, &result))
+    }
+
+    fn shutdown(self: Box<Self>) -> AppResult<HeldExit> {
+        let Some(process) = self.take()? else {
+            return Ok(HeldExit::Stopped);
+        };
+        Ok(match process.shutdown()? {
+            ShutdownOutcome::AlreadyExited(result) => self.exit(false, &result),
+            _ => HeldExit::Stopped,
+        })
     }
 }
 

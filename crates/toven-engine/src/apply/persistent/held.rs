@@ -4,8 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use rskit_errors::{AppError, AppResult, ErrorCode};
+use tokio_util::sync::CancellationToken;
 use toven_model::Plan;
-use toven_ports::HeldProcess;
+use toven_ports::{HeldExit, HeldProcess};
 
 use super::teardown::TeardownRegistry;
 
@@ -13,7 +14,9 @@ use super::teardown::TeardownRegistry;
 #[derive(Clone)]
 pub(in crate::apply) struct SharedHeldProcess {
     unit_id: String,
+    stop: CancellationToken,
     inner: Arc<Mutex<Option<Box<dyn HeldProcess>>>>,
+    exit: Arc<Mutex<Option<HeldExit>>>,
 }
 
 impl SharedHeldProcess {
@@ -21,9 +24,12 @@ impl SharedHeldProcess {
     #[must_use]
     pub(in crate::apply) fn new(process: Box<dyn HeldProcess>) -> Self {
         let unit_id = process.unit_id().to_string();
+        let stop = process.stopper();
         Self {
             unit_id,
+            stop,
             inner: Arc::new(Mutex::new(Some(process))),
+            exit: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -32,15 +38,34 @@ impl SharedHeldProcess {
         &self.unit_id
     }
 
+    /// Ask a blocked [`wait`](Self::wait) to stop the process.
+    pub(in crate::apply) fn stop(&self) {
+        self.stop.cancel();
+    }
+
+    /// How the process ended, once it has.
+    pub(in crate::apply) fn exit(&self) -> AppResult<Option<HeldExit>> {
+        self.exit
+            .lock()
+            .map(|exit| *exit)
+            .map_err(|_| lock_poisoned())
+    }
+
     /// Shut down the process once; later calls are no-ops.
     pub(in crate::apply) fn shutdown(&self) -> AppResult<()> {
-        let process = self
-            .inner
-            .lock()
-            .map_err(|_| AppError::new(ErrorCode::Internal, "held process lock poisoned"))?
-            .take();
+        self.end(HeldProcess::shutdown)
+    }
+
+    /// Block until the process exits or [`stop`](Self::stop) is called.
+    pub(in crate::apply) fn wait(&self) -> AppResult<()> {
+        self.end(HeldProcess::wait)
+    }
+
+    fn end(&self, end: fn(Box<dyn HeldProcess>) -> AppResult<HeldExit>) -> AppResult<()> {
+        let process = self.inner.lock().map_err(|_| lock_poisoned())?.take();
         if let Some(process) = process {
-            process.shutdown()?;
+            let exit = end(process)?;
+            *self.exit.lock().map_err(|_| lock_poisoned())? = Some(exit);
         }
         Ok(())
     }
@@ -129,22 +154,54 @@ impl HeldSet {
         self.entries.remove(unit_id).map(|entry| entry.process)
     }
 
+    /// Remove every held goal (a persistent unit nothing depends on), in start
+    /// order. The caller waits on them.
+    pub(in crate::apply) fn take_goals(&mut self) -> Vec<SharedHeldProcess> {
+        let goals: Vec<String> = self
+            .order
+            .iter()
+            .filter(|unit_id| {
+                self.entries
+                    .get(*unit_id)
+                    .is_some_and(|entry| entry.hold_until_end)
+            })
+            .cloned()
+            .collect();
+        goals
+            .iter()
+            .filter_map(|unit_id| self.take_for_teardown(unit_id))
+            .collect()
+    }
+
     /// Tear down everything still held through the registry's LIFO backstop.
-    pub(in crate::apply) async fn teardown_all(&mut self) -> AppResult<Vec<String>> {
+    pub(in crate::apply) async fn teardown_all(&mut self) -> AppResult<Vec<SharedHeldProcess>> {
         let torn_down = self
             .order
             .iter()
             .rev()
-            .filter(|unit_id| self.entries.contains_key(*unit_id))
-            .cloned()
+            .filter_map(|unit_id| self.entries.get(unit_id))
+            .map(|entry| entry.process.clone())
             .collect::<Vec<_>>();
         self.teardown.stop_all().await?;
-        for unit_id in &torn_down {
-            self.entries.remove(unit_id);
-        }
+        self.entries.clear();
         self.order.clear();
         Ok(torn_down)
     }
+}
+
+fn lock_poisoned() -> AppError {
+    AppError::new(ErrorCode::Internal, "held process lock poisoned")
+}
+
+/// The persistent units nothing in `plan` depends on: a run stays on them
+/// until they exit or it is cancelled.
+#[allow(clippy::redundant_pub_crate)]
+pub(crate) fn goal_ids(plan: &Plan) -> Vec<String> {
+    dependent_sets(plan)
+        .into_iter()
+        .filter(|(_, dependents)| dependents.is_empty())
+        .map(|(id, _)| id)
+        .collect()
 }
 
 fn dependent_sets(plan: &Plan) -> BTreeMap<String, BTreeSet<String>> {

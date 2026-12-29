@@ -247,8 +247,14 @@ impl HeldProcess for FakeHeldProcess {
     fn unit_id(&self) -> &'static str {
         "rust:fake#run"
     }
-    fn shutdown(self: Box<Self>) -> AppResult<()> {
-        Ok(())
+    fn stopper(&self) -> tokio_util::sync::CancellationToken {
+        tokio_util::sync::CancellationToken::new()
+    }
+    fn wait(self: Box<Self>) -> AppResult<HeldExit> {
+        Ok(HeldExit::Stopped)
+    }
+    fn shutdown(self: Box<Self>) -> AppResult<HeldExit> {
+        Ok(HeldExit::Stopped)
     }
 }
 

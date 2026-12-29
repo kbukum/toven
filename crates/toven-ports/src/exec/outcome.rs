@@ -6,6 +6,7 @@
 //! tear down, or it failed readiness.
 
 use rskit_errors::AppResult;
+use tokio_util::sync::CancellationToken;
 use toven_model::UnitOutput;
 
 /// The result of running a normal (non-persistent) invocation to completion.
@@ -64,18 +65,48 @@ impl RunOutcome {
 
 /// A running persistent process held in the background after readiness.
 ///
-/// The engine keeps these in a reference-counted held set and tears each down
-/// (`shutdown`) when its in-plan dependents drain, or LIFO at run end. Shutdown
-/// is synchronous (it mirrors `rskit-process`'s blocking persistent teardown).
+/// The engine keeps these in a reference-counted held set. A unit with
+/// dependents is torn down (`shutdown`) once they drain; a unit with none is a
+/// goal the run stays on (`wait`) until it exits or the run is cancelled. Both
+/// calls block (they mirror `rskit-process`'s blocking persistent teardown).
 pub trait HeldProcess: Send + Sync {
     /// The unit id of the held process (for teardown reporting + LIFO order).
     fn unit_id(&self) -> &str;
 
-    /// Gracefully stop the held process.
+    /// Cancelling this token makes [`wait`](Self::wait) stop the process.
+    fn stopper(&self) -> CancellationToken;
+
+    /// Block until the process exits by itself or its stopper is cancelled.
+    ///
+    /// # Errors
+    /// Propagates a wait or teardown failure.
+    fn wait(self: Box<Self>) -> AppResult<HeldExit>;
+
+    /// Stop the held process, reporting whether it had already exited.
     ///
     /// # Errors
     /// Propagates a teardown failure (e.g. the process could not be signalled).
-    fn shutdown(self: Box<Self>) -> AppResult<()>;
+    fn shutdown(self: Box<Self>) -> AppResult<HeldExit>;
+}
+
+/// How a held persistent process ended.
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub enum HeldExit {
+    /// Toven stopped it while it was running.
+    Stopped,
+    /// It exited by itself.
+    Exited {
+        /// Exit code, or `None` when a signal killed it.
+        exit_code: Option<i32>,
+    },
+}
+
+impl HeldExit {
+    /// Whether the process died on its own without exiting successfully.
+    #[must_use]
+    pub const fn crashed(self) -> bool {
+        matches!(self, Self::Exited { exit_code } if !matches!(exit_code, Some(0)))
+    }
 }
 
 /// The result of starting a persistent invocation.

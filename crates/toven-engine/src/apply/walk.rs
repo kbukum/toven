@@ -8,14 +8,14 @@ use tokio::sync::mpsc::{Receiver, error::TryRecvError};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 use toven_model::{CacheVerdict, Event, Plan, RunStats, UnitStatus};
-use toven_ports::{CacheWriter, DroppedOutput, RawOutputSink, Reporter};
+use toven_ports::{CacheWriter, DroppedOutput, HeldExit, RawOutputSink, Reporter};
 
 use crate::output::{OutputMode, UnitOutcome, UnitOutputChannel};
 
 use super::ApplyOptions;
 use super::budget::BudgetPlan;
 use super::gating::{Gate, UnitState, unit_index};
-use super::persistent::held::HeldSet;
+use super::persistent::held::{HeldSet, SharedHeldProcess};
 use super::pool::{ApplyPool, WorkItem, WorkOutcome};
 use super::record::record_success;
 
@@ -136,20 +136,31 @@ impl<'a, S: RawOutputSink> Walker<'a, S> {
         // cleanup too: a worker or reader thread blocked on a full bridge could
         // otherwise never finish, and teardown or shutdown would deadlock.
         let wave_result = self.run_waves(&pool, &mut live_output).await;
+        // A persistent unit nothing depends on is what the run was asked for: stay on
+        // it until it exits or the run is cancelled.
+        let hold_result = if wave_result.is_ok()
+            && !self.stats.has_failures()
+            && !self.external_cancel.is_cancelled()
+        {
+            self.hold_goals(&mut live_output).await
+        } else {
+            Ok(())
+        };
         let teardown_result = self.teardown_held(&mut live_output).await;
         let shutdown_result =
             drain_while(pool.shutdown(), &mut *self.output, &mut live_output).await;
 
         wave_result?;
+        hold_result?;
         let torn_down = teardown_result?;
         shutdown_result?;
 
-        for unit_id in torn_down {
+        for process in torn_down {
             // Persistent units stream live, so there is no buffered block to flush; calling
             // `finish` would only clear the unit's Live mode and risk dropping late chunks.
             // The live channel is fully drained above (and again on drop), so emit the
             // terminal event without finishing.
-            self.finish_unit_event(&unit_id, UnitStatus::TornDown)?;
+            self.finish_held(&process)?;
         }
         self.cancel_unscheduled()?;
         self.stats.duration_ms = Some(start.elapsed().as_millis().try_into().unwrap_or(u64::MAX));
@@ -213,12 +224,80 @@ impl<'a, S: RawOutputSink> Walker<'a, S> {
         Ok(())
     }
 
+    /// Wait on the held goals while draining live output, until every one has
+    /// exited or the run is cancelled. A goal that crashes fails the run; under
+    /// fail-fast it also stops the others.
+    async fn hold_goals(
+        &mut self,
+        live_output: &mut Receiver<toven_model::UnitOutput>,
+    ) -> AppResult<()> {
+        let goals = self.held.take_goals();
+        let mut waits = JoinSet::new();
+        for goal in &goals {
+            let waiting = goal.clone();
+            waits.spawn_blocking(move || waiting.wait().map(|()| waiting));
+        }
+        let external_cancel = self.external_cancel.clone();
+        let mut stopping = false;
+        let mut first_error = None;
+        while !waits.is_empty() {
+            tokio::select! {
+                () = external_cancel.cancelled(), if !stopping => {
+                    stopping = true;
+                    goals.iter().for_each(SharedHeldProcess::stop);
+                }
+                Some(chunk) = live_output.recv() => self.output.push(chunk)?,
+                Some(joined) = waits.join_next() => {
+                    match joined.map_err(AppError::internal).and_then(|result| result) {
+                        Ok(goal) => {
+                            self.drain_live_output(live_output)?;
+                            if self.finish_held(&goal)? && self.options.fail_fast {
+                                stopping = true;
+                                goals.iter().for_each(SharedHeldProcess::stop);
+                            }
+                        }
+                        Err(error) => {
+                            stopping = true;
+                            goals.iter().for_each(SharedHeldProcess::stop);
+                            first_error.get_or_insert(error);
+                        }
+                    }
+                }
+            }
+        }
+        first_error.map_or(Ok(()), Err)
+    }
+
+    /// Emit a held unit's terminal event: failed when it crashed on its own,
+    /// else torn down. Returns whether it failed.
+    fn finish_held(&mut self, process: &SharedHeldProcess) -> AppResult<bool> {
+        let crashed = match process.exit()? {
+            // A stop signal reaches the children directly, so their exit is ours.
+            Some(HeldExit::Exited { exit_code })
+                if HeldExit::Exited { exit_code }.crashed()
+                    && !self.external_cancel.is_cancelled() =>
+            {
+                Some(exit_code)
+            }
+            _ => None,
+        };
+        let unit_id = process.unit_id().to_string();
+        if let Some(exit_code) = crashed {
+            self.stats.failed_units += 1;
+            self.emit_finish(&unit_id, UnitStatus::Failed, exit_code)?;
+            Ok(true)
+        } else {
+            self.finish_unit_event(&unit_id, UnitStatus::TornDown)?;
+            Ok(false)
+        }
+    }
+
     /// Tear down every held persistent process while draining live output
     /// concurrently, so reader threads blocked on a full bridge can finish.
     async fn teardown_held(
         &mut self,
         live_output: &mut Receiver<toven_model::UnitOutput>,
-    ) -> AppResult<Vec<String>> {
+    ) -> AppResult<Vec<SharedHeldProcess>> {
         drain_while(self.held.teardown_all(), &mut *self.output, live_output).await
     }
 
@@ -258,12 +337,41 @@ impl<'a, S: RawOutputSink> Walker<'a, S> {
         pool: &ApplyPool,
         live_output: &mut Receiver<toven_model::UnitOutput>,
     ) -> AppResult<()> {
+        let mut joins = JoinSet::new();
+        let mut cancels = Vec::<CancellationToken>::new();
+        let result = self
+            .drive_groups(groups, pool, live_output, &mut joins, &mut cancels)
+            .await;
+        if result.is_err() {
+            pool.close();
+            for cancel in &cancels {
+                cancel.cancel();
+            }
+            // Wait for the cancelled siblings, draining their output so none blocks on a
+            // full bridge. Their results are moot once the run has failed.
+            while !joins.is_empty() {
+                tokio::select! {
+                    Some(chunk) = live_output.recv() => self.output.push(chunk)?,
+                    Some(_) = joins.join_next() => {}
+                }
+            }
+        }
+        result?;
+        self.drain_live_output(live_output)
+    }
+
+    async fn drive_groups(
+        &mut self,
+        groups: BTreeMap<String, VecDeque<String>>,
+        pool: &ApplyPool,
+        live_output: &mut Receiver<toven_model::UnitOutput>,
+        joins: &mut JoinSet<(usize, String, AppResult<WorkOutcome>)>,
+        cancels: &mut Vec<CancellationToken>,
+    ) -> AppResult<()> {
         // Flatten to indexed queues, preserving the deterministic group order; the
         // index is the group's stable identity for compute-budget attribution and
         // for resubmitting the next unit within the same group.
         let mut groups: Vec<VecDeque<String>> = groups.into_values().collect();
-        let mut joins = JoinSet::new();
-        let mut cancels = Vec::<CancellationToken>::new();
         // Keep at most `wave_parallel` units in flight rather than submitting every
         // group up front: over-submitting lets the pool start a later unit the instant
         // an earlier one's worker returns, so its live output can be drained ahead of
@@ -272,14 +380,8 @@ impl<'a, S: RawOutputSink> Walker<'a, S> {
         // started groups; a group is (re)activated only as an in-flight slot frees.
         let mut next_group = 0;
         while next_group < groups.len() && cancels.len() < self.wave_parallel {
-            self.submit_next(
-                next_group,
-                &mut groups[next_group],
-                pool,
-                &mut joins,
-                &mut cancels,
-            )
-            .await?;
+            self.submit_next(next_group, &mut groups[next_group], pool, joins, cancels)
+                .await?;
             next_group += 1;
         }
 
@@ -293,7 +395,7 @@ impl<'a, S: RawOutputSink> Walker<'a, S> {
                 () = external_cancel.cancelled(), if !teardown_cancelled => {
                     pool.close();
                     teardown_cancelled = true;
-                    for cancel in &cancels {
+                    for cancel in cancels.iter() {
                         cancel.cancel();
                     }
                     continue;
@@ -335,7 +437,7 @@ impl<'a, S: RawOutputSink> Walker<'a, S> {
             if failed && self.options.fail_fast {
                 pool.close();
                 teardown_cancelled = true;
-                for cancel in &cancels {
+                for cancel in cancels.iter() {
                     cancel.cancel();
                 }
             }
@@ -349,30 +451,17 @@ impl<'a, S: RawOutputSink> Walker<'a, S> {
                         let index = next_group;
                         next_group += 1;
                         if !groups[index].is_empty() {
-                            self.submit_next(
-                                index,
-                                &mut groups[index],
-                                pool,
-                                &mut joins,
-                                &mut cancels,
-                            )
-                            .await?;
+                            self.submit_next(index, &mut groups[index], pool, joins, cancels)
+                                .await?;
                             break;
                         }
                     }
                 } else {
-                    self.submit_next(
-                        group_index,
-                        &mut groups[group_index],
-                        pool,
-                        &mut joins,
-                        &mut cancels,
-                    )
-                    .await?;
+                    self.submit_next(group_index, &mut groups[group_index], pool, joins, cancels)
+                        .await?;
                 }
             }
         }
-        self.drain_live_output(live_output)?;
         Ok(())
     }
 
@@ -533,12 +622,12 @@ impl<'a, S: RawOutputSink> Walker<'a, S> {
         live_output: &mut Receiver<toven_model::UnitOutput>,
     ) -> AppResult<()> {
         for held_id in self.held.dependent_finished(unit_id) {
-            if self.teardown_held_unit(&held_id, live_output).await? {
+            if let Some(process) = self.teardown_held_unit(&held_id, live_output).await? {
                 // Held units are persistent (live mode): no buffered block to flush, and
                 // finishing would clear their mode and risk dropping late chunks. Leave the
                 // unit live so any final output drains through `drain_live_output`; only emit
                 // the terminal event.
-                self.finish_unit_event(&held_id, UnitStatus::TornDown)?;
+                self.finish_held(&process)?;
             }
         }
         Ok(())
@@ -549,17 +638,22 @@ impl<'a, S: RawOutputSink> Walker<'a, S> {
     /// [`SharedHeldProcess::shutdown_offloaded`]); this loop keeps pulling from
     /// the bounded live-output bridge so a reader thread parked in
     /// `blocking_send` can drain and the process can join instead of
-    /// deadlocking. Returns whether a held unit was present and torn down.
+    /// deadlocking. Returns the unit's process when it was held.
     async fn teardown_held_unit(
         &mut self,
         held_id: &str,
         live_output: &mut Receiver<toven_model::UnitOutput>,
-    ) -> AppResult<bool> {
+    ) -> AppResult<Option<SharedHeldProcess>> {
         let Some(process) = self.held.take_for_teardown(held_id) else {
-            return Ok(false);
+            return Ok(None);
         };
-        drain_while(process.shutdown_offloaded(), &mut *self.output, live_output).await?;
-        Ok(true)
+        drain_while(
+            process.clone().shutdown_offloaded(),
+            &mut *self.output,
+            live_output,
+        )
+        .await?;
+        Ok(Some(process))
     }
 
     /// Open a sink region for an executed unit when the sink renders one region
