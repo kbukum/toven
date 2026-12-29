@@ -74,7 +74,7 @@ proptest! {
         let text = format!("{prefix}{{version}}{suffix}");
         let scheme = ReleaseTemplate::parse("release.tag_format", &text)
             .and_then(|template| template.tag_scheme(&module()))
-            .expect("one {version} and literals is a valid tag format");
+            .expect("a single version placeholder between literals is a valid tag format");
         let version = Version::new(major, minor, patch);
 
         prop_assert_eq!(scheme.parse(&scheme.format(&version)), Some(version));

@@ -2214,6 +2214,7 @@ version = "0.1.0-alpha.17"
 dependencies = [
  "async-trait",
  "futures",
+ "proptest",
  "rskit-component",
  "rskit-config",
  "rskit-errors",
@@ -2292,6 +2293,7 @@ dependencies = [
 name = "toven-js"
 version = "0.1.0-alpha.17"
 dependencies = [
+ "proptest",
  "rskit-cli",
  "rskit-codec",
  "rskit-config",
@@ -2324,6 +2326,7 @@ dependencies = [
 name = "toven-model"
 version = "0.1.0-alpha.17"
 dependencies = [
+ "proptest",
  "rskit-errors",
  "rskit-fs",
  "rskit-util",

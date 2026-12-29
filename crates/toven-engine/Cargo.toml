@@ -36,6 +36,7 @@ futures.workspace = true
 vendored-openssl = ["rskit-git/vendored-openssl"]
 
 [dev-dependencies]
+proptest.workspace = true
 toven-testkit.workspace = true
 rskit-util.workspace = true
 serde_json.workspace = true

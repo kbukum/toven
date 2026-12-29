@@ -123,11 +123,42 @@ fn go_error(detail: &str) -> AppError {
 mod tests {
     use std::path::PathBuf;
 
+    use proptest::prelude::*;
+
     use super::super::goimport::GoImportRoots;
     use crate::coverage::test_support::go_module;
 
     fn parse(contents: &str) -> rskit_errors::AppResult<super::CoverageProfile> {
         super::parse(contents, &GoImportRoots::default())
+    }
+
+    proptest! {
+        #[test]
+        fn parsing_arbitrary_profiles_never_panics(
+            text in any::<String>(),
+            recordish in "[a-z./]{0,8}:[0-9]{0,3}\\.?[0-9]?,[0-9]{0,3}\\.?[0-9]? ?[0-9]{0,2} ?[0-9a-z]{0,3}",
+        ) {
+            let _ = parse(&text);
+            let _ = parse(&recordish);
+        }
+
+        #[test]
+        fn a_block_marks_exactly_its_line_span(
+            start in 1_u32..1_000,
+            length in 0_u32..50,
+            count in 0_u64..3,
+        ) {
+            let end = start + length;
+            let profile = parse(&format!("a/b.go:{start}.1,{end}.2 1 {count}"))
+                .expect("well-formed record");
+
+            let lines = &profile.files[0].lines;
+            prop_assert_eq!(
+                lines.keys().copied().collect::<Vec<_>>(),
+                (start..=end).collect::<Vec<_>>()
+            );
+            prop_assert!(lines.values().all(|covered| *covered == (count > 0)));
+        }
     }
 
     #[test]

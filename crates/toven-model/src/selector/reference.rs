@@ -147,10 +147,33 @@ impl fmt::Display for ModuleSelector {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::{ModuleSelector, NamePattern};
+    use crate::ModuleRef;
 
     fn name(pattern: &str) -> NamePattern {
         NamePattern::parse(pattern)
+    }
+
+    proptest! {
+        #[test]
+        fn parsing_arbitrary_tokens_never_panics(
+            text in any::<String>(),
+            qualified in "[a-z*?:/. ]{0,24}",
+        ) {
+            for token in [&text, &qualified] {
+                let _ = ModuleSelector::parse(token);
+                let _ = ModuleRef::parse(token);
+            }
+        }
+
+        #[test]
+        fn an_accepted_module_ref_parses_its_own_rendering(token in "[a-z0-9_:.\\-]{0,24}") {
+            if let Ok(reference) = ModuleRef::parse(&token) {
+                prop_assert_eq!(ModuleRef::parse(&reference.to_string()).ok(), Some(reference));
+            }
+        }
     }
 
     #[test]
