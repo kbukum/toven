@@ -10,6 +10,9 @@
 
 use std::path::Path;
 
+use rskit_errors::AppResult;
+use toven_model::RepoPath;
+
 use crate::manifest::{PACKAGE_JSON, PNPM_WORKSPACE};
 use crate::package_manager::{Manager, YARNRC_YML};
 use crate::roots;
@@ -19,6 +22,20 @@ const NPMRC: &str = ".npmrc";
 
 /// Bun's settings file.
 const BUNFIG: &str = "bunfig.toml";
+
+/// Compiler and linter settings packages inherit from their root.
+const ROOT_SETTINGS: [&str; 10] = [
+    "tsconfig.json",
+    "tsconfig.base.json",
+    "eslint.config.js",
+    "eslint.config.mjs",
+    "eslint.config.cjs",
+    "eslint.config.ts",
+    ".eslintrc.json",
+    ".prettierrc",
+    ".prettierrc.json",
+    "biome.json",
+];
 
 /// The repo-relative blast-radius files of the root at `dir`.
 pub(crate) fn files(dir: &Path, manager: Manager) -> Vec<String> {
@@ -30,6 +47,20 @@ pub(crate) fn files(dir: &Path, manager: Manager) -> Vec<String> {
         Manager::Bun => files.push(BUNFIG),
         Manager::Npm | Manager::YarnClassic => {}
     }
+    under(dir, files)
+}
+
+/// The files outside the packages that every package of the root at `dir`
+/// reads: its install inputs and shared compiler and linter settings.
+pub(crate) fn cache_inputs(dir: &Path, manager: Manager) -> AppResult<Vec<RepoPath>> {
+    files(dir, manager)
+        .into_iter()
+        .chain(under(dir, ROOT_SETTINGS.to_vec()))
+        .map(RepoPath::new)
+        .collect()
+}
+
+fn under(dir: &Path, files: Vec<&str>) -> Vec<String> {
     let prefix = roots::label(dir);
     files
         .into_iter()

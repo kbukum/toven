@@ -547,6 +547,109 @@ fn uncacheable_task_is_statically_disabled_even_with_caching_active() {
 }
 
 #[test]
+fn workspace_inputs_rekey_every_member() {
+    let mut response = DiscoverResponse::new(eid("rust"));
+    let mut workspace = Workspace::new(
+        wsid("rust"),
+        RepoPath::new(".").expect("root"),
+        ToolchainTag::new("cargo"),
+    );
+    workspace.cache_inputs = vec![RepoPath::new("Cargo.toml").expect("path")];
+    response.workspaces.push(workspace);
+    response
+        .modules
+        .push(module("rust", "errors", "crates/errors", "rust"));
+    let adapter = FakeConfiguredAdapter::new(eid("rust"))
+        .with_response(response)
+        .with_tasks(vec![Task::new(
+            "test",
+            vec!["cargo".to_string(), "test".to_string()],
+            FanOut::PerModule,
+        )]);
+    let provider = FakeProvider::new(eid("rust")).with_adapter(adapter);
+    let providers: Vec<&dyn Provider> = vec![&provider];
+    let vcs = FakeVcsReader::new();
+    let readers = MemberVcsReaders::single(&vcs, toven_ports::BaselineSpec::explicit("main"));
+    let prober = ScriptedToolchainProber::new();
+    let cache = FakeCacheStore::new();
+
+    let key = |digest: &FakeSourceDigest| {
+        let host = PlanHost::new(&readers, digest, &prober, &cache);
+        let plan = plan(
+            &request(TaskIntent::resolve("test")),
+            &document(),
+            &providers,
+            host,
+            &mut RecordingReporter::new(),
+        )
+        .expect("plan");
+        plan.units[0].cache_key.clone().expect("key")
+    };
+
+    assert_ne!(
+        key(&FakeSourceDigest::new()),
+        key(&FakeSourceDigest::new().with_absent_path("Cargo.toml"))
+    );
+}
+
+#[test]
+fn a_task_that_rewrites_sources_disables_caching_for_the_modules_it_touches() {
+    let mut response = DiscoverResponse::new(eid("rust"));
+    response.workspaces.push(Workspace::new(
+        wsid("rust"),
+        RepoPath::new(".").expect("root"),
+        ToolchainTag::new("cargo"),
+    ));
+    response
+        .modules
+        .push(module("rust", "errors", "crates/errors", "rust"));
+    let mut fix = Task::new(
+        "format-fix",
+        vec!["cargo".to_string(), "fmt".to_string()],
+        FanOut::WholeWorkspace,
+    );
+    fix.cacheable = false;
+    let test = Task::new(
+        "test",
+        vec!["cargo".to_string(), "test".to_string()],
+        FanOut::PerModule,
+    );
+    let adapter = FakeConfiguredAdapter::new(eid("rust"))
+        .with_response(response)
+        .with_tasks(vec![fix, test]);
+    let provider = FakeProvider::new(eid("rust")).with_adapter(adapter);
+    let providers: Vec<&dyn Provider> = vec![&provider];
+    let vcs = FakeVcsReader::new();
+    let readers = MemberVcsReaders::single(&vcs, toven_ports::BaselineSpec::explicit("main"));
+    let digest = FakeSourceDigest::new();
+    let prober = ScriptedToolchainProber::new();
+    let cache = FakeCacheStore::new();
+    let host = PlanHost::new(&readers, &digest, &prober, &cache);
+
+    for mode in [CacheMode::ReadWrite, CacheMode::Force] {
+        let request = request(TaskIntent::resolve("test"))
+            .with_also(vec![TaskIntent::resolve("format-fix")])
+            .with_cache_mode(mode);
+        let plan = plan(
+            &request,
+            &document(),
+            &providers,
+            host,
+            &mut RecordingReporter::new(),
+        )
+        .expect("plan");
+
+        assert!(
+            plan.units
+                .iter()
+                .all(|unit| unit.cache == CacheVerdict::Disabled && unit.cache_key.is_none()),
+            "{mode:?}: {:?}",
+            plan.units
+        );
+    }
+}
+
+#[test]
 fn force_mode_marks_every_unit_forced() {
     let provider = rust_provider();
     let providers: Vec<&dyn Provider> = vec![&provider];

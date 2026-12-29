@@ -111,6 +111,9 @@ fn prefix_paths(federation: &mut Federation, prefix: &Path) -> AppResult<()> {
     for workspace in &mut federation.workspaces {
         workspace.root = rebase_repo_path(prefix, &workspace.root)?;
         prefix_globs(prefix, &mut workspace.blast_radius);
+        for input in &mut workspace.cache_inputs {
+            *input = rebase_repo_path(prefix, input)?;
+        }
     }
     for module in &mut federation.modules {
         module.root = rebase_repo_path(prefix, &module.root)?;

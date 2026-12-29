@@ -142,7 +142,7 @@ fn fold_metadata(
         workspace_root.clone(),
         ToolchainTag::new(CARGO_TOOL),
     );
-    blast::annotate_workspace(&mut workspace, &workspace_root);
+    blast::annotate_workspace(&mut workspace, &workspace_root)?;
     workspaces.entry(workspace_id.clone()).or_insert(workspace);
 
     let members: BTreeSet<&cargo_metadata::PackageId> = metadata.workspace_members.iter().collect();

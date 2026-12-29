@@ -107,6 +107,7 @@ pub(crate) fn discover(
                 ToolchainTag::new(root.manager.tool().name()),
             );
             workspace.blast_radius = blast::files(&root.dir, root.manager);
+            workspace.cache_inputs = blast::cache_inputs(&root.dir, root.manager)?;
             response.workspaces.push(workspace);
         }
     }

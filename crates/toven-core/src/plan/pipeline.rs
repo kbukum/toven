@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rskit_errors::{AppError, AppResult};
 use toven_model::{EcosystemId, Event, ExecutionUnit, ModuleKey, Phase, Plan};
-use toven_ports::{Provider, Reporter};
+use toven_ports::{Provider, Reporter, TaskKind};
 
 use crate::config::Document;
 use crate::federation::resolve::PathDriverLocator;
@@ -174,12 +174,10 @@ fn plan_intents(
     reporter.emit(&Event::PhaseStarted {
         phase: Phase::Schedule,
     })?;
-    let mut units = Vec::new();
-    let mut waves: Vec<Vec<String>> = Vec::new();
-    let mut skipped = Vec::new();
+    let mut schedules = Vec::with_capacity(requests.len());
     for ((request, active), toolchains) in requests.iter().zip(&actives).zip(&toolchains) {
         let active_list: Vec<ModuleKey> = active.modules.iter().cloned().collect();
-        let scheduled = schedule::schedule(
+        schedules.push(schedule::schedule(
             request,
             &context.federation,
             &active_list,
@@ -187,12 +185,19 @@ fn plan_intents(
             &context.adapters,
             &context.group_overrides,
             toolchains,
-        )?;
+        )?);
+    }
+    let rewritten = rewritten_modules(&requests, &schedules, &context.federation)?;
+    let mut units = Vec::new();
+    let mut waves: Vec<Vec<String>> = Vec::new();
+    let mut skipped = Vec::new();
+    for (request, scheduled) in requests.iter().zip(schedules) {
         units.extend(decide_cache(
             request,
             &context.federation,
             &context.graph,
             &scheduled,
+            &rewritten,
             host,
             reporter,
         )?);
@@ -426,12 +431,43 @@ fn recognize_intent(
     }))
 }
 
+/// The modules whose sources the plan may rewrite while it runs: every module a
+/// mutating formatter or fixer (a non-cacheable `format` or `*-fix` task)
+/// covers. Their pre-run content keys cannot be trusted for any unit, in
+/// whatever order the units run.
+fn rewritten_modules(
+    requests: &[PlanRequest],
+    schedules: &[schedule::Scheduled],
+    federation: &discover::Federation,
+) -> AppResult<BTreeSet<ModuleKey>> {
+    let workspace_modules = workspace_cache_modules(federation);
+    let mut rewritten = BTreeSet::new();
+    for (request, scheduled) in requests.iter().zip(schedules) {
+        let name = request.intent.name();
+        let fixes = request.intent.kind() == TaskKind::Format
+            || name == "fix"
+            || name.ends_with("-fix")
+            || name.ends_with(":fix");
+        if !fixes {
+            continue;
+        }
+        let scopes = unit_cache_scopes(scheduled, &workspace_modules)?;
+        for (unit, scope) in scheduled.units.iter().zip(scopes) {
+            if !unit.cacheable {
+                rewritten.extend(scope.iter().cloned());
+            }
+        }
+    }
+    Ok(rewritten)
+}
+
 /// Compute each unit's static cache verdict and emit `CacheDecided`.
 fn decide_cache(
     request: &PlanRequest,
     federation: &discover::Federation,
     graph: &toven_model::Graph,
     scheduled: &schedule::Scheduled,
+    rewritten: &BTreeSet<ModuleKey>,
     host: PlanHost<'_>,
     reporter: &mut dyn Reporter,
 ) -> AppResult<Vec<ExecutionUnit>> {
@@ -451,7 +487,7 @@ fn decide_cache(
         .filter(|module| needed.contains(&module.key()))
         .cloned()
         .collect();
-    let hashes = cache::source_hashes(&needed_modules, host.digest)?;
+    let hashes = cache::source_hashes(&needed_modules, &federation.workspaces, host.digest)?;
     let incomplete: BTreeSet<_> = needed_modules
         .iter()
         .filter(|module| !module.cache_inputs_complete)
@@ -463,14 +499,15 @@ fn decide_cache(
     for (planned, scope) in scheduled.units.iter().zip(scopes) {
         // Persistent units never cache; neither do units whose task opted out
         // (`cacheable = false`) — a mutating `*-fix` task, where a stale content-key
-        // hit would wrongly suppress the mutation. Incomplete mutable source
-        // closures also disable caching, regardless of task overrides or Force.
-        // For the rest, `cache::verdict`
-        // derives the content key only when the verdict needs it (Force / ReadWrite),
-        // skipping wasted digest work and avoidable I/O errors for Disabled units.
-        let complete = incomplete.is_empty()
-            || cache::needed_modules(scope, &adjacency).is_disjoint(&incomplete);
-        let (verdict, key) = if planned.persistent || !planned.cacheable || !complete {
+        // hit would wrongly suppress the mutation — nor units over sources such a
+        // task may rewrite. Incomplete mutable source closures also disable
+        // caching, regardless of task overrides or Force. For the rest,
+        // `cache::verdict` derives the content key only when the verdict needs it
+        // (Force / ReadWrite), skipping wasted digest work and avoidable I/O
+        // errors for Disabled units.
+        let closure = cache::needed_modules(scope, &adjacency);
+        let trusted = closure.is_disjoint(&incomplete) && closure.is_disjoint(rewritten);
+        let (verdict, key) = if planned.persistent || !planned.cacheable || !trusted {
             (toven_model::CacheVerdict::Disabled, None)
         } else {
             cache::verdict(
