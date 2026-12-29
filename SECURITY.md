@@ -59,15 +59,17 @@ Toven runs against untrusted repositories and forwards user-authored commands, s
 
 ## Security Best Practices for Users
 
-- Keep dependencies current and run `make deny` before shipping dependency changes.
-- Review `cargo deny` advisory and license findings regularly; the supply-chain workflow runs on every pull request and on pushes to `main`.
+- Pin a release version and verify the `SHA256SUMS` signature and checksums before installing; see [installation](docs/installation.md#direct-download).
 - Treat `toven.toml` as code: review changes to command templates and adapters as carefully as source.
-- Never commit secrets — use environment variables or a secret manager.
+- Run Toven only on repositories whose configured commands you are willing to execute.
+- Never commit secrets; use environment variables or a secret manager.
 
 ## Supply Chain
 
-- GitHub Actions in `.github/workflows/` are pinned to commit SHAs. Review keeps them pinned; no CI linter checks this yet (see [known gaps](docs/engineering.md#known-gaps)).
-- Dependency updates are automated via Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)).
-- The Rust toolchain is pinned in `rust-toolchain.toml`, and the CI matrix installs the same version. Nothing checks that the two match yet. `Cargo.lock` is committed and used by locked Cargo operations.
-- Supply-chain policy is enforced by [`cargo-deny`](https://embarkstudios.github.io/cargo-deny/) via [`deny.toml`](deny.toml): advisory database, license allowlist, banned crates, and source allowlist.
-- The release workflow generates a CycloneDX SBOM, signs `SHA256SUMS` with keyless Sigstore cosign, and attaches GitHub build provenance attestations to published artifacts. See the [supply chain and release rules](docs/engineering.md#supply-chain-and-release).
+- GitHub Actions are pinned to commit SHAs, checked by `zizmor` in CI.
+- Dependency updates are automated via Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) with a cooldown.
+- `Cargo.lock` is committed. [`cargo-deny`](https://embarkstudios.github.io/cargo-deny/) ([`deny.toml`](deny.toml)) and `cargo-audit` ([`.cargo/audit.toml`](.cargo/audit.toml)) check advisories, licenses, and sources in CI.
+- Git hooks and CI scan for committed secrets with `gitleaks`.
+- The release workflow generates a CycloneDX SBOM, signs `SHA256SUMS` with keyless Sigstore cosign, and attaches GitHub build provenance attestations to published artifacts.
+
+The [security checklist](.github/security-checklist.md) maps each security property to the check or test that proves it.

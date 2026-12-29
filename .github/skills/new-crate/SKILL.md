@@ -19,7 +19,7 @@ Add a crate only when no existing crate owns the capability. Read [architecture]
    cargo new --lib crates/toven-<name>
    ```
 
-   The `crates/*` glob adds it to the workspace. Copy the `[package]` workspace inheritance and `[lints] workspace = true` from a sibling crate's `Cargo.toml`. Add `//!` crate docs. Keep `lib.rs` declare-only.
+   The `crates/*` glob adds it to the workspace. Copy the `[package]` workspace inheritance and `[lints] workspace = true` from an existing crate's `Cargo.toml`. Add `//!` crate docs. Keep `lib.rs` declare-only.
 
 5. **Write tests first** with `toven-testkit` fixtures and doubles. See [tests and proof](../../../docs/engineering.md#tests-and-proof).
 6. **Document it.** Add the crate to the [architecture](../../../docs/architecture.md) layer table and any affected user docs.

@@ -57,13 +57,13 @@ With `--output jsonl`, Toven events use stdout and child output uses stderr.
 Toven consumes recognized options at the start of the task argument list, in the same forms `toven run` accepts (`--timeout 5s`, `--timeout=5s`, `-j4`, `-vv`). The first token it does not own, and everything after it, is appended unchanged at `{args}`. A short-flag cluster with any letter Toven does not own, such as `-vx`, is passed through whole.
 
 ```bash
-toven test --workspace rust integration --nocapture
+toven test --workspace rust integration --release
 ```
 
 Use `--` to pass a colliding flag:
 
 ```bash
-toven test --workspace rust -- --dry-run
+toven test --workspace rust -- --jobs 2
 ```
 
 `-h`/`--help` among Toven's options prints help instead of running the task. Use `toven <task> -- --help` to show the tool's own help.

@@ -10,7 +10,7 @@ build-dir = "../target/docs"
 
 [output.html]
 git-repository-url = "https://github.com/kbukum/toven"
-edit-url-template = "https://github.com/kbukum/toven/edit/main/{path}"
+edit-url-template = "https://github.com/kbukum/toven/edit/main/docs/{path}"
 site-url = "https://kbukum.github.io/toven/"
 default-theme = "rust"
 additional-css = ["theme/toven.css"]

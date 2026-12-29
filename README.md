@@ -16,7 +16,7 @@ Install the latest signed binary on Linux or macOS:
 curl -fsSL https://raw.githubusercontent.com/kbukum/toven/main/scripts/install.sh | sh
 ```
 
-Or use Homebrew (`brew tap kbukum/tap && brew install toven`), Scoop on Windows (`scoop install toven` after adding the bucket), or [build from source](docs/installation.md). Then, in your repository:
+Or use Homebrew (`brew tap kbukum/tap && brew install toven`) or [build from source](docs/installation.md). Then, in your repository:
 
 ```bash
 toven init                    # onboarding wizard writes toven.toml
@@ -63,7 +63,8 @@ See [core concepts](docs/product.md) for the full config surface, [architecture]
 ## Common commands
 
 ```bash
-toven test --nocapture                 # run with passthrough args
+toven test --release                   # extra args go to your command
+toven test -- -- --nocapture           # flags for the Rust test binary
 toven test --watch                     # rerun affected tests on every change
 toven affected test --base origin/main --merge-base
 toven explain test --module rust:core  # show the exact planned argv

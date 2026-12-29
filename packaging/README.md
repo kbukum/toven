@@ -17,7 +17,7 @@ Each manifest here is a thin, verifiable projection of a published, signed relea
 ## One-time maintainer setup
 
 1. Create `kbukum/homebrew-tap` and `kbukum/scoop-bucket` as public repositories. Either may be created first; the workflow skips whichever is still missing.
-2. Create a fine-grained PAT with `contents:write` on both repositories and add it to this repository's Actions secrets as `HOMEBREW_TAP_TOKEN`.
+2. Create a fine-grained PAT with `contents:write` on both repositories and add it as the `HOMEBREW_TAP_TOKEN` secret of this repository's `release` environment.
 
 After that, `brew tap kbukum/tap && brew install toven` (or the one-shot `brew install kbukum/tap/toven`) and `scoop bucket add toven https://github.com/kbukum/scoop-bucket; scoop install toven` track every release automatically.
 

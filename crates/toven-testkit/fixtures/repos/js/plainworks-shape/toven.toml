@@ -1,10 +1,9 @@
-# A plainworks-shaped Bun workspace: published libraries under `packages/`, a
-# private app under `apps/`, and private tooling under `internal/`, with
-# `catalog:` and `workspace:*` ranges. The root keeps Turbo orchestrator
-# scripts (`build`, `test`, `typecheck`), which Toven drops because members run
-# them, and root-only gates (`lint`, `check-versions`). The tasks keep the shape
-# a migrated plainworks uses (`requires`, `^build`, `dist` outputs), with
-# stand-in argv so scenarios need no package manager.
+# A Bun monorepo: published libraries under `packages/`, a private app under
+# `apps/`, and private tooling under `internal/`, with `catalog:` and
+# `workspace:*` ranges. The root keeps Turbo orchestrator scripts (`build`,
+# `test`, `typecheck`), which Toven drops because members run them, and
+# root-only gates (`lint`, `check-versions`). The tasks use `requires`, `^build`,
+# and `dist` outputs, with stand-in argv so scenarios need no package manager.
 [project]
 name = "plainworks-shape"
 

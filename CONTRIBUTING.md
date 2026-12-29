@@ -39,7 +39,7 @@ make check
 make coverage
 ```
 
-`make doctor` checks that the task-graph tools are installed. `make check` is the canonical gate and `make coverage` enforces the coverage floor; the [gates section](docs/engineering.md#gates) says what each one checks. `make verify-release-platform` is the focused release go/no-go: it fails on an empty scenario filter or a scenario skipped for a missing tool.
+`make doctor` checks that the task-graph tools are installed. `make check` is the canonical gate and `make coverage` reports coverage (the Rust thresholds are advisory); the [gates section](docs/engineering.md#gates) says more. `make verify-release-platform` is the focused release go/no-go: it fails on an empty scenario filter or a scenario skipped for a missing tool.
 
 `make mutants` runs mutation testing over the security-relevant modules (install `cargo-mutants` 27.1.0 first); CI runs it weekly.
 
@@ -66,7 +66,7 @@ CodeQL, artifact signing, and provenance attestations remain GitHub-hosted valid
 ## Where code goes and the rules it follows
 
 - [Architecture](docs/architecture.md) owns the crate layers and where new code belongs.
-- The [engineering standard](docs/engineering.md) owns code, test, docs, and security rules, and marks which ones a gate checks.
+- The [engineering standard](docs/engineering.md) owns code, test, docs, and security rules that tooling cannot check.
 - [Testing](docs/testing.md) explains the fixtures and the test layout.
 - The [Definition of Done](docs/engineering.md#definition-of-done) is the checklist a pull request must meet.
 

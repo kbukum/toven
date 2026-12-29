@@ -21,16 +21,16 @@ irm https://raw.githubusercontent.com/kbukum/toven/main/scripts/install.ps1 | ie
 Both scripts resolve the newest published tag, including prereleases, then download and verify that tag's exact assets. The archive is never trusted before its checksum verifies, and the Sigstore signature on `SHA256SUMS` is checked first when `cosign` is present. Pass a directory or pin a version explicitly:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kbukum/toven/main/scripts/install.sh | sh -s -- --version v0.1.0-alpha.2 --dir /usr/local/bin
+curl -fsSL https://raw.githubusercontent.com/kbukum/toven/main/scripts/install.sh | sh -s -- --version v0.1.0-alpha.17 --dir /usr/local/bin
 ```
 
-In CI, always pin the version and pin the script URL itself to a release tag (for example `.../kbukum/toven/v0.1.0-alpha.2/scripts/install.sh`) so no unpinned latest-release URL enters an automated pipeline.
+In CI, always pin the version and pin the script URL itself to a release tag (for example `.../kbukum/toven/v0.1.0-alpha.17/scripts/install.sh`) so no unpinned latest-release URL enters an automated pipeline.
 
 ## Package-manager channels
 
-This repository includes packaging templates for Homebrew and Scoop under `packaging/`, and the release flow is set up to publish rendered manifests to `kbukum/homebrew-tap` and `kbukum/scoop-bucket`. Use these channels only when those distribution repositories have been published for the version you want. If you need the always-available path, use the release installer above or build from source.
+This repository includes packaging templates for Homebrew and Scoop under `packaging/`, and the release flow publishes rendered manifests to `kbukum/homebrew-tap` and, once it exists, `kbukum/scoop-bucket`. If you need the always-available path, use the release installer above or build from source.
 
-When the Homebrew tap is published:
+Homebrew:
 
 ```bash
 brew tap kbukum/tap
@@ -39,7 +39,7 @@ brew install toven
 
 The one-shot equivalent is `brew install kbukum/tap/toven`. Upgrade with `brew upgrade toven`.
 
-When the Scoop bucket is published:
+The Scoop bucket is not published yet. Once it is:
 
 ```powershell
 scoop bucket add toven https://github.com/kbukum/scoop-bucket
@@ -90,7 +90,7 @@ toven --help
 Choose a release version to pin, then download the archive matching the machine together with `SHA256SUMS` and verify the checksum before extracting or executing it. Set `TOVEN_VERSION` to the release tag you are pinning:
 
 ```bash
-TOVEN_VERSION=v0.1.0-alpha.2
+TOVEN_VERSION=v0.1.0-alpha.17
 base="https://github.com/kbukum/toven/releases/download/${TOVEN_VERSION}"
 ```
 

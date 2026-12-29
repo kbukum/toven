@@ -57,6 +57,8 @@ severity | file:line | problem and impact | rule link | action
 
 The rule link points to an [engineering](../../../docs/engineering.md) anchor. Group by crate in project mode. Detection commands find candidates, not proof: read each hit before reporting it.
 
+For a change that touches input handling, processes, secrets, dependencies, workflows, or release, check the matching rows of the [security checklist](../../security-checklist.md) and confirm each named proof still exists.
+
 ## Evidence
 
-Use the [validate skill](../validate/SKILL.md) for gates. A green gate is necessary, not sufficient: rules marked **Review** in the engineering standard are checked only by you. List checks you did not run and anything you are unsure of; never claim a skipped check passed.
+Use the [validate skill](../validate/SKILL.md) for gates. A green gate is necessary, not sufficient: rules without a gate are checked only by you. List checks you did not run and anything you are unsure of; never claim a skipped check passed.

@@ -117,11 +117,12 @@ toven check
 
 Toven runs ready modules concurrently while preserving dependency order. Human progress, child-process output, and the run summary use stderr. A successful run exits with status `0`.
 
-Pass tool arguments unchanged after `--`:
+Pass tool arguments after the task name; Toven appends them unchanged at `{args}`. `--` ends Toven's own options, so a flag for the Rust test binary needs a second `--` for `cargo test`:
 
 ```bash
-toven test -- --nocapture
-toven test -- --ignored
+toven test --release
+toven test -- -- --nocapture
+toven test -- -- --ignored
 ```
 
 The explicit `--` sends every following flag to the underlying task instead of Toven. See [running tasks](commands/run.md).
