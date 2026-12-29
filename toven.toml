@@ -53,11 +53,12 @@ push_branch = false
 # Sigstore/cosign bundle over `SHA256SUMS` (no `signer` selects the keyless
 # default), and `toven release verify --download` fails closed unless the
 # downloaded bundle's certificate matches this keyless identity regexp and OIDC
-# issuer — the release workflow ref and GitHub's Actions token issuer. Neither
+# issuer — the release workflow running on main, and GitHub's Actions token
+# issuer. The regexp is anchored so no other ref or repository matches. Neither
 # value is a secret.
 [ecosystems.rust.release.sign]
 enabled = true
-identity = "https://github.com/kbukum/toven/.github/workflows/release.yml@.*"
+identity = '^https://github\.com/kbukum/toven/\.github/workflows/release\.yml@refs/heads/main$'
 issuer = "https://token.actions.githubusercontent.com"
 
 [ecosystems.rust.release.host]

@@ -60,6 +60,14 @@ repos:
         entry: 'cargo install (?!.*--locked)'
         files: ^\.github/(workflows|actions)/
 
+      # Signatures must be accepted only from the release workflow on main; a
+      # ref wildcard would also trust a run dispatched from any branch.
+      - id: release-signing-ref
+        name: Require release signing identities anchored to main
+        language: pygrep
+        entry: 'release\\?\.yml@(?!refs/heads/main)'
+        files: ^(toven\.toml|scripts/|docs/|\.github/workflows/)
+
       # Every hook that runs tests clears the repository variables git exports to
       # hooks, so test repositories cannot rewrite this one.
       - id: agent-guard-test
