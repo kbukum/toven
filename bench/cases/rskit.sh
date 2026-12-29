@@ -64,7 +64,7 @@ preflight_case() {
   require_target_file "$RSKIT_SHARED_INPUT"
   if [[ ! -f "$TARGET_REPO/$RSKIT_TOVEN_CONFIG" ]]; then
     echo "error: rskit benchmark requires '$TARGET_REPO/$RSKIT_TOVEN_CONFIG'" >&2
-    echo "hint: complete rskit adoption with installed 'toven generate' before running this benchmark case" >&2
+    echo "hint: run 'toven init' in the target repository first" >&2
     exit 2
   fi
   if ! cargo nextest --version >/dev/null 2>&1; then
