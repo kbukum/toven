@@ -491,7 +491,7 @@ Each block takes two optional string lists:
 | `pre` | string list | `[]` | Task references run before the verb, fail-closed |
 | `post` | string list | `[]` | Task references run after the verb succeeds |
 
-Hooks are ordinary task references, resolved through the same task model as [`toven run`](../commands/run.md) and executed argv-first with no implicit shell. A `pre` hook runs before the command does any work; a non-zero `pre` hook aborts the command before any mutation. A `post` hook runs only after the command succeeds.
+Hooks are ordinary task references, resolved through the same task model as [`toven run`](../commands/run.md) and executed argv-first with no implicit shell. A `pre` hook runs before the command does any work; a non-zero `pre` hook aborts the command before any mutation. A `post` hook runs only after the command succeeds. A preview (`--dry-run` or `--explain`) runs no hooks.
 
 The release family composes with its umbrella: `[hooks.release]` wraps `[hooks.bump]`, `[hooks.tag]`, and `[hooks.publish]`, with the specific verb innermost. For a `release bump`, the effective `pre` sequence is the umbrella's `pre` followed by `bump`'s `pre`, and the effective `post` sequence is `bump`'s `post` followed by the umbrella's `post`. A `release` reconcile that short-circuits (nothing to cut) skips the `post` hooks.
 

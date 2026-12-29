@@ -86,8 +86,10 @@ impl<S: RawOutputSink> WatchSession<'_, S> {
     /// rerun).
     ///
     /// # Errors
-    /// Propagates PLAN/APPLY failures and watch-source initialization failures.
-    /// Non-zero child exits are represented in the returned [`RunStats`].
+    /// Propagates baseline PLAN/APPLY failures and watch-source initialization
+    /// failures. A failed rerun is reported as a warning and the session keeps
+    /// watching. Non-zero child exits are represented in the returned
+    /// [`RunStats`].
     ///
     /// Not `Send`: the injected reporter and ports are single-threaded and the
     /// CLI drives this on a current-thread runtime, so the future never crosses
@@ -134,8 +136,19 @@ impl<S: RawOutputSink> WatchSession<'_, S> {
             };
 
             let request = self.iteration_request(iteration, selection);
-            summary = self.iterate(&request).await?;
             iteration += 1;
+            // A rerun over a half-saved tree can fail to plan; report it and wait
+            // for the next change rather than end the session.
+            summary = match self.iterate(&request).await {
+                Ok(stats) => stats,
+                Err(error) if !self.cancel.is_cancelled() => {
+                    self.reporter.emit(&Event::Warning {
+                        message: format!("watch run failed: {error}; waiting for the next change"),
+                    })?;
+                    summary
+                }
+                Err(error) => return Err(error),
+            };
         }
 
         self.reporter.emit(&Event::WatchStopped)?;

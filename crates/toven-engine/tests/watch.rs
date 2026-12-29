@@ -20,7 +20,9 @@ use toven_model::{
     AbsPath, DepKind, Edge, Event, MemberId, Module, ModuleRef, RepoPath, ToolchainTag, Workspace,
     WorkspaceId,
 };
-use toven_ports::{CommandRunner, DiscoverResponse, FanOut, Provider, Task, TaskIntent};
+use toven_ports::{
+    CommandRunner, DiscoverResponse, FanOut, Provider, SourceDigest, Task, TaskIntent,
+};
 use toven_testkit::{
     FakeCacheStore, FakeCommandRunner, FakeConfiguredAdapter, FakeProvider, FakeSourceDigest,
     FakeVcsReader, RecordingCacheWriter, RecordingRawOutputSink, RecordingReporter,
@@ -142,9 +144,21 @@ fn drive_request_with_readers(
     Vec<Event>,
     Vec<toven_testkit::WatchCall>,
 ) {
+    drive_request_with_digest(request, batches, readers, &FakeSourceDigest::new())
+}
+
+fn drive_request_with_digest(
+    request: PlanRequest,
+    batches: Vec<toven_ports::ChangeBatch>,
+    readers: &MemberVcsReaders<'_>,
+    digest: &dyn SourceDigest,
+) -> (
+    rskit_errors::AppResult<toven_model::RunStats>,
+    Vec<Event>,
+    Vec<toven_testkit::WatchCall>,
+) {
     let provider = rust_provider();
     let providers: Vec<&dyn Provider> = vec![&provider];
-    let digest = FakeSourceDigest::new();
     let prober = ScriptedToolchainProber::new();
     let cache_store = FakeCacheStore::new();
     let cache_writer = RecordingCacheWriter::new();
@@ -165,7 +179,7 @@ fn drive_request_with_readers(
             document: &document,
             providers: &providers,
             readers,
-            digest: &digest,
+            digest,
             prober: &prober,
             cache_store: &cache_store,
             cache_writer: &cache_writer,
@@ -181,6 +195,49 @@ fn drive_request_with_readers(
     );
 
     (result, reporter.events().to_vec(), watch.calls())
+}
+
+/// Fails the source read of one PLAN, modelling a half-saved tree.
+struct FailsOnce {
+    calls: std::sync::atomic::AtomicUsize,
+    failing_call: usize,
+}
+
+impl SourceDigest for FailsOnce {
+    fn module(&self, module: &Module) -> rskit_errors::AppResult<String> {
+        if self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == self.failing_call {
+            return Err(rskit_errors::AppError::invalid_input(
+                "source",
+                "half-written manifest",
+            ));
+        }
+        FakeSourceDigest::new().module(module)
+    }
+
+    fn path(&self, repo_relative: &std::path::Path) -> rskit_errors::AppResult<String> {
+        FakeSourceDigest::new().path(repo_relative)
+    }
+}
+
+#[test]
+fn a_failed_rerun_is_reported_and_the_watch_continues() {
+    let vcs = FakeVcsReader::new();
+    let readers = MemberVcsReaders::single(&vcs, toven_ports::BaselineSpec::explicit("main"));
+    let change = || toven_ports::ChangeBatch::new(vec![PathBuf::from("/repo/crates/app/a.rs")]);
+    // The baseline hashes two modules; the first rerun's read fails.
+    let digest = FailsOnce {
+        calls: std::sync::atomic::AtomicUsize::new(0),
+        failing_call: 2,
+    };
+
+    let (result, events, _) =
+        drive_request_with_digest(request(), vec![change(), change()], &readers, &digest);
+
+    result.expect("the watch outlives a failed rerun");
+    assert_eq!(count_run_started(&events), 2, "baseline and second rerun");
+    assert!(events.iter().any(
+        |event| matches!(event, Event::Warning { message } if message.contains("half-written"))
+    ));
 }
 
 #[test]
