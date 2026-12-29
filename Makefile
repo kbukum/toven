@@ -1,5 +1,9 @@
 PACKAGE_VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
 
+# Git hooks export variables that point every git command at the hook's
+# repository, so no recipe, nor any test it runs, may inherit them.
+unexport GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_GRAFT_FILE GIT_SHALLOW_FILE GIT_IMPLICIT_WORK_TREE GIT_PREFIX
+
 # nextest profile (see .config/nextest.toml). Local runs use `default`
 # (fail-fast, no retries); CI overrides this to `ci` (retries + slow-timeout for
 # the real-subprocess integration tests) by exporting NEXTEST_PROFILE=ci. The

@@ -16,6 +16,8 @@
 //!   dir and optionally `git init` it.
 //! - [`git`] — git-scenario helpers ([`GitScenario`](git::GitScenario)) over
 //!   `rskit-git`.
+//! - [`hermetic`] — isolation from inherited git repository variables, and the
+//!   child-process check that proves it.
 //! - [`scenario`] — the data-driven golden system: the declarative scenario
 //!   schema ([`Scenario`]), typed loader, discovery, and the engine
 //!   ([`scenario::run_scenario`]) that materializes, git-scripts, runs, and
@@ -42,6 +44,7 @@ pub mod doubles;
 pub mod exec;
 pub mod fixtures;
 pub mod git;
+pub mod hermetic;
 pub mod repo;
 pub mod scenario;
 pub mod smoke;

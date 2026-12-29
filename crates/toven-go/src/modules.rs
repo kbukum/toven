@@ -13,13 +13,12 @@
 //! it falls back to the root `go.mod` plus every first-level nested `go.mod`.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rskit_errors::{AppError, AppResult, ErrorCode};
 use rskit_fs::safe_join;
 use rskit_fs::sync_io::dir;
-use rskit_git::IgnoreReader;
-use rskit_git::cli::GitCli;
+use rskit_git::{IgnoreReader, Repo, Repository};
 use serde::Deserialize;
 use toven_model::RepoPath;
 
@@ -240,18 +239,42 @@ fn manifest_exists(root: &Path, manifest: &str) -> AppResult<bool> {
     }
 }
 
-/// A Git ignore checker rooted at `project_root`, or `None` when the root is
-/// not inside a Git work tree (no ignore information is available).
-fn ignore_checker(project_root: &Path) -> Option<GitCli> {
-    rskit_git::discover(project_root)
-        .ok()
-        .map(|_| GitCli::new(project_root.to_path_buf()))
+/// The Git ignore rules that apply under a project root.
+///
+/// Read through libgit2, so an inherited `GIT_DIR` cannot point them at another
+/// repository.
+struct IgnoreRules {
+    repo: Repo,
+    /// The project root relative to the work tree.
+    prefix: PathBuf,
+}
+
+/// The ignore rules for `project_root`, or `None` when the root is not inside a
+/// Git work tree (no ignore information is available).
+fn ignore_checker(project_root: &Path) -> Option<IgnoreRules> {
+    let repo = rskit_git::discover(project_root).ok()?;
+    let work_tree = std::fs::canonicalize(repo.root()).ok()?;
+    let prefix = std::fs::canonicalize(project_root)
+        .ok()?
+        .strip_prefix(work_tree)
+        .ok()?
+        .to_path_buf();
+    Some(IgnoreRules { repo, prefix })
 }
 
 /// Whether `manifest` is ignored by Git. With no checker (not a Git repo) every
-/// path is included; a genuine check-ignore failure inside a repo propagates.
-fn is_git_ignored(checker: Option<&GitCli>, manifest: &str) -> AppResult<bool> {
-    checker.map_or(Ok(false), |git| git.is_ignored(manifest))
+/// path is included; a genuine ignore-rule failure inside a repo propagates.
+///
+/// Like `git check-ignore`, a committed file is never ignored.
+fn is_git_ignored(checker: Option<&IgnoreRules>, manifest: &str) -> AppResult<bool> {
+    let Some(rules) = checker else {
+        return Ok(false);
+    };
+    let path = rules.prefix.join(manifest);
+    let path = path.to_str().ok_or_else(|| {
+        AppError::invalid_input("path", format!("non-UTF-8 path '{}'", path.display()))
+    })?;
+    Ok(rules.repo.is_ignored(path)? && rules.repo.resolve_ref(&format!("HEAD:{path}")).is_err())
 }
 
 #[cfg(test)]
@@ -260,7 +283,9 @@ mod tests {
     use std::sync::Arc;
     use toven_model::RepoPath;
 
+    use toven_testkit::TestWorkspace;
     use toven_testkit::doubles::FakeToolRunner;
+    use toven_testkit::git::GitScenario;
 
     use super::{discover_modules, manifest_in};
     use crate::exec::GoTool;
@@ -332,5 +357,33 @@ mod tests {
         let error =
             discover_modules(workspace.path(), &go(runner)).expect_err("empty go.work is rejected");
         assert_eq!(error.code(), ErrorCode::InvalidInput);
+    }
+
+    #[test]
+    fn ignore_rules_come_from_the_project_repository() {
+        toven_testkit::hermetic::assert_ignores_inherited_repository(
+            "modules::tests::ignore_rules_come_from_the_project_repository",
+            || {
+                let workspace = TestWorkspace::new("go-ignore-rules");
+                let scenario = GitScenario::init(workspace.path()).expect("git init");
+                scenario
+                    .commit_file("project/kept/go.mod", "module kept\n", "tracked")
+                    .expect("commit");
+                scenario
+                    .write_file(".gitignore", "kept/\nignored/\n")
+                    .expect("gitignore");
+                scenario
+                    .write_file("project/ignored/go.mod", "module ignored\n")
+                    .expect("ignored module");
+
+                let modules = discover_modules(
+                    &workspace.path().join("project"),
+                    &go(FakeToolRunner::new()),
+                )
+                .expect("discover");
+
+                assert_eq!(modules, ["kept/go.mod"]);
+            },
+        );
     }
 }

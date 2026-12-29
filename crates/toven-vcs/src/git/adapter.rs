@@ -13,9 +13,8 @@ use std::sync::Arc;
 use rskit_errors::{AppError, AppResult, ErrorCode};
 use rskit_git::{
     ChainAuthProvider, CheckoutManager, Committer, ConfigReader, DefaultAuthProvider,
-    EnvTokenAuthProvider, IgnoreReader, IndexManager, Inspector, LogReader, PushOptions,
-    RefManager, RemoteManager, Repo, Repository, SignFormat as GitSignFormat, SignOptions,
-    TreeReader,
+    EnvTokenAuthProvider, IgnoreReader, IndexManager, LogReader, PushOptions, RefManager,
+    RemoteManager, Repo, Repository, SignFormat as GitSignFormat, SignOptions, TreeReader,
 };
 use toven_ports::{
     BaselineSpec, ChangeRecord, CommitSummary, Oid, SignFormat, TagRef, TagSigner, VcsReader,
@@ -25,6 +24,7 @@ use toven_ports::{
 use super::changed::{changed_between, changed_since};
 use super::commits::commits_since;
 use super::convert::to_oid;
+use super::environment::refuse_inherited_repository;
 use super::tags::list_tags;
 use super::worktree::{restore_worktree, worktree_status};
 
@@ -87,6 +87,7 @@ impl RskitGitVcs {
 
     /// Check out `reference` in this repository (the post-clone member pin).
     pub fn checkout(&self, reference: &str) -> AppResult<()> {
+        refuse_inherited_repository()?;
         CheckoutManager::checkout(&self.repo, reference, None)
     }
 
@@ -144,7 +145,8 @@ impl VcsReader for RskitGitVcs {
     }
 
     fn rev_parse(&self, rev: &str) -> AppResult<Oid> {
-        self.repo.rev_parse(rev).map(|oid| to_oid(&oid))
+        // Embedded, so an inherited GIT_DIR cannot redirect the lookup.
+        self.repo.resolve_ref(rev).map(|oid| to_oid(&oid))
     }
 
     fn merge_base(&self, a: &str, b: &str) -> AppResult<Oid> {
@@ -235,6 +237,8 @@ impl VcsWriter for RskitGitVcs {
     }
 
     fn preflight_tag_signer(&self, signer: &TagSigner) -> AppResult<()> {
+        // Signing runs `git tag -s`, so refuse before anything is mutated.
+        refuse_inherited_repository()?;
         let opts = to_sign_options(signer)?;
         match opts.key.as_deref() {
             Some(key) if !key.trim().is_empty() => Ok(()),

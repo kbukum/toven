@@ -11,6 +11,7 @@ mod changed;
 mod commits;
 mod convert;
 mod diff;
+mod environment;
 mod repo_set;
 mod tags;
 mod worktree;

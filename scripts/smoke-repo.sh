@@ -17,6 +17,9 @@
 # The repo must carry its own `toven.toml`; the smoke never synthesizes config.
 # `task` defaults to `build`. PLAN only — no task command is executed.
 set -euo pipefail
+# A git hook exports variables that would redirect the tasks' git commands.
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 

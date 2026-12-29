@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use rskit_errors::AppResult;
+use rskit_errors::{AppError, AppResult};
 use rskit_fs::sync_io::file;
 use rskit_fs::sync_io::tree::{IgnoreWalkOptions, WalkControl, walk_tree_ignoring};
 use rskit_git::{
@@ -159,8 +159,7 @@ impl GitScenario {
     /// Check out an existing branch/ref, moving `HEAD` onto it. General-purpose
     /// helper for any scenario that must run on a specific named branch.
     pub fn checkout(&self, refname: &str) -> AppResult<()> {
-        use rskit_git::CheckoutManager;
-        self.repo.checkout(refname, None)
+        self.git(&["checkout", "-q", refname, "--"])
     }
 
     /// Create a branch at `HEAD` and immediately check it out.
@@ -173,13 +172,24 @@ impl GitScenario {
     /// fast-forward), so scenarios can script non-linear history — a feature
     /// branch that forks before a release baseline and lands after it.
     pub fn merge_no_ff(&self, branch: &str, message: &str) -> AppResult<()> {
-        use rskit_git::Merger;
-        let opts = rskit_git::MergeOptions {
-            no_fast_forward: true,
-            message: Some(message.to_string()),
-            ..rskit_git::MergeOptions::default()
-        };
-        self.repo.merge(branch, Some(&opts)).map(|_| ())
+        self.git(&["merge", "--no-ff", "-q", "-m", message, "--", branch])
+    }
+
+    /// Run the git CLI for what libgit2 does not cover.
+    ///
+    /// rskit-git's CLI backend inherits git repository variables, so the
+    /// harness spawns git through its own scrubbed spawn path instead.
+    fn git(&self, args: &[&str]) -> AppResult<()> {
+        let args: Vec<String> = args.iter().map(ToString::to_string).collect();
+        let capture = crate::exec::capture(Path::new("git"), &self.root, &args, &BTreeMap::new())?;
+        if capture.code == Some(0) {
+            Ok(())
+        } else {
+            Err(AppError::conflict(format!(
+                "git {args:?} failed: {}",
+                capture.stderr.trim()
+            )))
+        }
     }
 
     /// Create an annotated tag at the current `HEAD`.

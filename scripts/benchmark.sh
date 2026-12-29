@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# A git hook exports variables that would redirect these git commands.
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 

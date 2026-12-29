@@ -52,10 +52,12 @@ repos:
         types: [markdown]
         exclude: ^crates/toven-testkit/fixtures/
 
+      # Every hook that runs tests clears the repository variables git exports to
+      # hooks, so test repositories cannot rewrite this one.
       - id: agent-guard-test
         name: Test the agent guard hook
         language: system
-        entry: python3 -B -m unittest discover -s .github/hooks -p test_guard.py
+        entry: bash -c 'unset $(git rev-parse --local-env-vars) && exec python3 -B -m unittest discover -s .github/hooks -p test_guard.py'
         pass_filenames: false
         files: ^(\.github/hooks/|\.claude/settings\.json$)
 
@@ -69,7 +71,7 @@ repos:
       - id: gates
         name: Lint, structure, supply-chain, and test gates
         language: system
-        entry: make lint structure deny audit test
+        entry: bash -c 'unset $(git rev-parse --local-env-vars) && exec make lint structure deny audit test'
         pass_filenames: false
         always_run: true
         stages: [pre-push]
