@@ -55,7 +55,7 @@ require_array() {
   fi
 
   local length
-  eval "length=\${#$name[@]}"
+  eval "length=\${#${name}[@]}"
   if [[ "$length" -eq 0 ]]; then
     echo "error: benchmark case array $name cannot be empty" >&2
     exit 2
@@ -272,7 +272,8 @@ main() {
   export TOVEN_BIN="$toven_bin"
   call_function_if_exists preflight_case
 
-  local run_dir="$OUTPUT_DIR/$(date +%Y%m%d-%H%M%S)"
+  local run_dir
+  run_dir="$OUTPUT_DIR/$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$run_dir/logs"
   printf 'scenario,approach,phase,iteration,status,duration_ms\n' >"$run_dir/results.csv"
   write_metadata "$run_dir/metadata.env" "$toven_bin"

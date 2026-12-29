@@ -46,6 +46,7 @@ ITERATIONS="${ITERATIONS:-3}"
 # out over; otherwise the native-vs-Toven timings would compare different
 # amounts of work. Overridable so the case can be pointed at a different repo
 # shape without editing the file.
+# shellcheck disable=SC2206 # The override is a space-separated list.
 GOKIT_BENCH_MODULES=(${GOKIT_BENCH_MODULES:-errors util})
 GOKIT_LEAF_SOURCE="${GOKIT_LEAF_SOURCE:-errors/errors.go}"
 GOKIT_SHARED_SOURCE="${GOKIT_SHARED_SOURCE:-util/bytes.go}"

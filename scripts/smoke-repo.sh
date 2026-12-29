@@ -51,7 +51,7 @@ run() {
 
 modules_out="$(run modules)"
 printf '%s\n' "${modules_out}"
-printf '%s\n' "${modules_out}" | grep -q ':' \
+grep -q ':' <<<"${modules_out}" \
   || { echo "smoke-repo: modules listed no 'ecosystem:module' entries" >&2; exit 1; }
 
 run plan "${task}"

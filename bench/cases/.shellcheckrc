@@ -1,0 +1,2 @@
+# Case files are sourced by scripts/benchmark.sh, which reads their variables.
+disable=SC2034
