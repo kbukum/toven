@@ -6,35 +6,28 @@ user-invocable: true
 
 # Releasing Toven
 
-Toven is a **single Cargo workspace of binaries and internal crates — every crate is `publish = false`**, so a release is **not** a crates.io publish. A release is a signed, tagged **binary** release: the manually dispatched `Release` workflow ([`.github/workflows/release.yml`](../../workflows/release.yml)) builds a per-target `toven` archive for every supported target, assembles a CycloneDX SBOM and a combined `SHA256SUMS`, keyless-signs that checksum file with Sigstore/cosign, then — behind the protected `release` environment's required-reviewer gate — runs `toven release publish`, which **creates the version tag itself** and cuts the hosted GitHub Release with build provenance attested over the published `SHA256SUMS`. The whole workspace shares one version (root `Cargo.toml`); `PACKAGE_VERSION` in the `Makefile` is derived from it.
+Every crate is `publish = false`, so a release is a signed binary release, not a crates.io publish. The manually dispatched [`release.yml`](../../workflows/release.yml) builds the archives, SBOM, and signed `SHA256SUMS`, waits for `release` environment approval, then runs `toven release publish`, which creates the version tag and the hosted Release. The [release approval pipeline](../../../docs/self-hosting.md#release-approval-pipeline) describes each job; the release jobs in [`ci.yml`](../../workflows/ci.yml) are non-mutating previews.
 
-The release is **not** driven by pushing a `v*` tag. `toven release publish` creates the tag from inside the gated workflow; a tag-triggered run would race its own immutable-tag preflight, so `release.yml` is `workflow_dispatch`-only (see [`docs/self-hosting.md`](../../../docs/self-hosting.md) "Release approval pipeline"). The release jobs in [`ci.yml`](../../workflows/ci.yml) are **non-mutating** previews only, on PRs and `main`.
-
-The [supply chain and release rules](../../../docs/engineering.md#supply-chain-and-release) still apply: supply chain pinned and clean, `Cargo.lock` committed, artifacts signed with SBOM and provenance.
+The whole workspace shares the version in the root `Cargo.toml`. Follow the [supply chain rules](../../../docs/engineering.md#supply-chain-and-release) and check the release rows of the [security checklist](../../security-checklist.md#release-and-distribution).
 
 ## Prerequisites
 
 - Listed in [`MAINTAINERS.md`](../../../MAINTAINERS.md) with push access to `kbukum/toven`.
 - On `main`, clean working tree, submodules initialized (`git submodule update --init --recursive`).
-- `git`, `gh`, `cargo`, `cargo-nextest`, `cargo-deny`, and (for local artifact/signing checks) `act`, `cosign` on `$PATH`.
+- `make doctor` passes; `act` and `cosign` are needed for the local rehearsals.
 
 ## Step 1 — Full pre-release gate
 
-A release is the one time to run the **complete** gates rather than the affected set:
+A release runs the complete gates, not the affected set:
 
 ```bash
-make check              # the canonical full gate
-make release-dry-run    # cargo metadata sanity + full --release --all-features build
-make deny               # cargo-deny: advisories, bans, licenses, sources
+make check              # the canonical full gate, including dependency audits
+make coverage
+make release-plan       # non-mutating version, readiness, and SBOM preview
+make act-ci             # runs .github/workflows/ci.yml via act
 ```
 
-Then dry-run the CI workflow locally (it includes the dependency, coverage, and release-readiness jobs):
-
-```bash
-make act-ci                  # runs .github/workflows/ci.yml via act
-```
-
-To package a native-target archive directly, drive the engine verb (the workflow runs the same verb per matrix target):
+To package a native-target archive directly, drive the engine verb the workflow runs per matrix target:
 
 ```bash
 host="$(rustc -vV | sed -n 's/host: //p')"
@@ -42,7 +35,7 @@ cargo build --locked --release -p toven --target "$host"
 cargo run --locked -p toven -- release package --target "$host"   # writes dist/toven-<host>.<ext>
 ```
 
-Also run the [review skill](../review/SKILL.md) in project mode before a release. Treat green gates as necessary but not sufficient.
+Also run the [review skill](../review/SKILL.md) in project mode. Green gates are necessary, not sufficient.
 
 ## Step 2 — Decide the version
 
@@ -79,9 +72,9 @@ Keep the resulting `Cargo.lock` committed. `[ecosystems.rust.release]` sets `str
 The maintainer commits the CHANGELOG + version bump on a branch and opens a PR:
 
 ```bash
-git switch -c release/vX.Y.Z
+git switch -c kbukum/release-vX.Y.Z
 git commit -am "chore: release vX.Y.Z"
-git push origin release/vX.Y.Z   # then open and merge the PR into main
+git push -u origin kbukum/release-vX.Y.Z   # then open and merge the PR into main
 ```
 
 ## Step 6 — Dispatch the gated Release workflow
@@ -92,7 +85,7 @@ On the merged release commit, dispatch `Release` ([`.github/workflows/release.ym
 gh workflow run release.yml --ref main
 ```
 
-The workflow builds every per-target archive (`vendored-openssl`; `aarch64-unknown-linux-gnu` via `cross`) with `toven release package`, assembles the fixed `dist/` asset set with the engine verbs (`toven release sbom | checksums | sign` — archives + `toven-sbom.cdx.json` + `SHA256SUMS` + its keyless Sigstore signature/certificate), and preserves a mutation-free `release-preview` for the reviewers. Approve the protected `release` environment only after reviewing that preview. On approval the `publish` job runs `toven release publish --yes`, which creates the version tag and cuts the hosted Release with the assets attached, then attests build provenance over the published `SHA256SUMS`; the `verify` job re-downloads every asset and runs `toven release verify --download`, checking the Sigstore signature on `SHA256SUMS` first, then every archive's checksum. CI actions stay SHA-pinned.
+The workflow builds every per-target archive (`vendored-openssl`; `aarch64-unknown-linux-gnu` via `cross`) with `toven release package`, assembles the fixed `dist/` asset set with the engine verbs (`toven release sbom | checksums | sign`: archives, `toven-sbom.cdx.json`, `SHA256SUMS`, and its keyless Sigstore bundle), and preserves a mutation-free `release-preview` for the reviewers. Approve the protected `release` environment only after reviewing that preview. On approval the `publish` job runs `toven release publish --yes`, which creates the version tag and cuts the hosted Release with the assets attached, then attests build provenance over the published `SHA256SUMS`; the `verify` job re-downloads every asset and runs `toven release verify --download`, checking the Sigstore signature on `SHA256SUMS` first, then every archive's checksum.
 
 ## Safety rules
 

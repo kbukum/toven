@@ -14,17 +14,15 @@ Docs that drift from the code and unpinned dependencies both erode trust. Rules:
 
 - `Cargo.lock` changes match the manifest changes.
 - New dependencies are justified; test-only ones are in `[dev-dependencies]`.
-- `make deny` passes.
-- `rskit-*` pins match the submodule crate versions.
-- Every `uses:` in `.github/workflows/` and `.github/actions/` is pinned to a full commit SHA.
+- New CI tools are pinned to an exact version.
 - Release changes keep signing, SBOM, provenance, and the protected `release` environment intact.
 
 ## Detection starters
 
 ```bash
 rg -n 'tmp/' docs README.md CONTRIBUTING.md SECURITY.md
-rg -nP -g '*.yml' '^\s*-?\s*uses:\s+[^#\s]+@(?![0-9a-f]{40}\b)' .github/workflows .github/actions
 rg -n '^rskit-' Cargo.toml
-make deny
+make repo-checks
+make deny audit
 make docs-build
 ```
