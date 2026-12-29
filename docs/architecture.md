@@ -85,7 +85,7 @@ flowchart TB
 Only the thin `apps/*` binaries wire the ecosystem adapters (`toven-rust`, `toven-go`, `toven-js`, `toven-command`) into the CLI; `toven-cli` itself depends on the engine crates and the shared foundation, never on a concrete ecosystem adapter.
 
 | Crate | Responsibility |
-|---|---|
+| --- | --- |
 | `toven-model` | Identity, graph, plan, event, and release vocabulary |
 | `toven-semver` | Pure semver bump math and the release-tag codec/selection (`next_version`, `TagScheme`, `latest_matching`) |
 | `toven-ports` | Adapter contracts and shared configuration values |
@@ -233,7 +233,7 @@ Affected planning changes the active subgraph, not the dependency rules. For exa
 ### Scheduling approaches
 
 | Approach | Selection | Ordering | Typical use |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Full graph | Every eligible module | Dependency waves | Complete CI or release readiness |
 | Affected graph | Changed modules plus dependents | Dependency waves | Pull-request validation |
 | Explicit scope | Selected modules with optional dependencies or dependents | Dependency waves | Focused development |

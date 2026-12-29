@@ -21,7 +21,7 @@ toven completions <shell>
 ## Supported shells
 
 | Shell |
-|---|
+| --- |
 | `bash` |
 | `elvish` |
 | `fish` |

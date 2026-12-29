@@ -35,7 +35,7 @@ The subject comes from the `MESSAGE` argument, or — when it is omitted — the
 
 ## What it checks
 
-A subject is valid when it has an accepted lowercase type, an optional `(scope)`, an optional `!` breaking marker, a `: ` separator, and a non-empty description. The accepted types are:
+A subject is valid when it has an accepted lowercase type, an optional `(scope)`, an optional `!` breaking marker, a `:` separator, and a non-empty description. The accepted types are:
 
 ```text
 feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
@@ -44,7 +44,7 @@ feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
 Each rejection is a specific, actionable reason:
 
 | Reason | Example subject |
-|---|---|
+| --- | --- |
 | Empty subject | (blank) |
 | Missing type — no `type:` structure | `add a thing` |
 | Unknown type — including a capitalized type | `wip: half done`, `Feat: add` |
@@ -66,7 +66,7 @@ $ toven --output jsonl commit-lint "wip: nope"
 The process exits `0` for a conforming subject and `1` when it does not conform, so `commit-lint` drops into a git hook or CI gate unchanged. A non-conforming subject is a lint verdict, not a usage error — the same report-then-fail contract [`doctor`](doctor.md) uses.
 
 | Flag | Effect |
-|---|---|
+| --- | --- |
 | `--output human\|jsonl` | Select the human verdict line or the machine-readable JSON record on stdout |
 
 ## Why it lives in the CLI

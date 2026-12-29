@@ -5,7 +5,7 @@ Use this page before adding shared behavior. Each concern has one canonical owne
 ## rskit-owned concerns
 
 | Concern | Owner |
-|---|---|
+| --- | --- |
 | Application errors and results | `rskit-errors` |
 | Validation primitives | `rskit-validation` |
 | Filesystem operations | `rskit-fs` |
@@ -25,7 +25,7 @@ When a shared capability is missing, improve rskit generically. Do not make rski
 ## Toven-owned concerns
 
 | Concern | Owner |
-|---|---|
+| --- | --- |
 | Module identity and dependency graph | `toven-model` |
 | Task and release vocabulary | `toven-model` and `toven-ports` |
 | Port traits | `toven-ports` |

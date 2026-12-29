@@ -1,0 +1,14 @@
+# `cargo audit` policy (`make audit`, `toven run vuln`). Every advisory,
+# including unmaintained, unsound, and yanked warnings, fails the gate.
+[advisories]
+# git2 0.21 UB in `DiffBinaryFile::data()` (fixed in 0.22). git2 is declared by
+# the rskit submodule and neither rskit-git nor Toven calls that method. Remove
+# once rskit moves to git2 0.22.
+ignore = ["RUSTSEC-2026-0706"]
+
+# cargo-audit requires every `[output]` key when the table is present.
+[output]
+deny = ["warnings"]
+format = "terminal"
+quiet = false
+show_tree = true

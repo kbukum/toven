@@ -1,0 +1,75 @@
+# Repository hygiene checks. `make hooks` installs them; `make repo-checks` runs
+# every one over the whole tree (the same command CI runs). Dependabot keeps the
+# pinned revisions current.
+minimum_pre_commit_version: "4.0.0"
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # v8.30.1
+    hooks:
+      - id: gitleaks
+      - id: gitleaks
+        alias: gitleaks-history
+        name: Detect hardcoded secrets (full history)
+        entry: gitleaks git --redact --verbose
+        stages: [pre-push, manual]
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # v1.33.1
+    hooks:
+      - id: zizmor
+        args: [--no-progress, --persona=regular]
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: 8dc88d495a00d8777322d609d3bbeb32fe16bfda # v0.12.0.1
+    hooks:
+      - id: shellcheck
+
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: f9ea9a3fc0aa417e7aa0eef0d2477acbc75278c3 # v0.25.0
+    hooks:
+      - id: markdownlint-cli2
+
+  - repo: local
+    hooks:
+      # Offline link and anchor check. Links to this repository's files on
+      # GitHub (used by book pages) are checked against the working tree.
+      - id: lychee
+        name: Check Markdown links and anchors
+        language: rust
+        additional_dependencies: ["cli:lychee:0.24.2"]
+        entry: >-
+          bash -c 'exec lychee --offline --include-fragments --no-progress
+          --remap "https://github.com/kbukum/toven/(blob|tree)/main/ file://$PWD/"
+          "$@"' lychee
+        types: [markdown]
+        exclude: ^crates/toven-testkit/fixtures/
+
+      - id: agent-guard-test
+        name: Test the agent guard hook
+        language: system
+        entry: python3 -B -m unittest discover -s .github/hooks -p test_guard.py
+        pass_filenames: false
+        files: ^(\.github/hooks/|\.claude/settings\.json$)
+
+      - id: cargo-fmt
+        name: Check Rust formatting
+        language: system
+        entry: cargo fmt --all --check
+        pass_filenames: false
+        types: [rust]
+
+      - id: gates
+        name: Lint, structure, supply-chain, and test gates
+        language: system
+        entry: make lint structure deny audit test
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

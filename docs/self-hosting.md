@@ -37,17 +37,21 @@ CI must pin a Toven version and checksum. It must not use an unversioned latest-
 make check
 ```
 
-The gate includes formatting, linting, nextest, doctests, structure checks, rustdoc, dependency policy, and release build readiness. It is **Toven-driven end to end**: every gate resolves through a Toven task, with one deliberate, documented exception.
+The gate includes formatting, linting, nextest, doctests, structure checks, rustdoc, dependency policy and advisory audit, release build readiness, and repository checks (secrets, workflows, shell scripts, Markdown, links, and the agent guard). The Rust gates are **Toven-driven**, with two deliberate, documented exceptions.
 
 | Gate | Execution |
-|---|---|
+| --- | --- |
 | Lint, nextest, rustdoc, release build | Toven task |
 | Rust doctests | Toven `doctest` task (`cargo test --doc`) |
 | Dependency policy (cargo-deny) | Toven `deny` task |
+| RustSec advisories (cargo-audit, `.cargo/audit.toml`) | Toven `vuln` task (`make audit`) |
 | Declare-only structure (ast-grep) | Toven `structure` task (command ecosystem) |
-| rustfmt workspace check | Native Cargo — the sole documented exception |
+| rustfmt workspace check | Native Cargo |
+| Repository checks (`make repo-checks`) | pre-commit, pinned in `.pre-commit-config.yaml` |
 
-`fmt-check` stays native on purpose: `make check` gates the whole workspace in one fast `cargo fmt --all --check` pass. The granular `format`/`format-check` Rust tasks are still available through Toven. Every other gate runs through `toven run <task>`, and per-task `command -v` tool guards are replaced by a single [`doctor`](commands/doctor.md) audit.
+`fmt-check` stays native on purpose: `make check` gates the whole workspace in one fast `cargo fmt --all --check` pass. The granular `format`/`format-check` Rust tasks are still available through Toven. `repo-checks` is native because pre-commit is itself the runner that pins and installs those tools, and the same hooks run at commit time. Every other gate runs through `toven run <task>`, and per-task `command -v` tool guards are replaced by a single [`doctor`](commands/doctor.md) audit.
+
+CI runs every gate on each pull request in `.github/workflows/ci.yml`; its `CI Status` job passes only when all jobs succeed, so it is the one required check. `.github/workflows/mutation.yml` runs mutation testing weekly and on demand without blocking merges.
 
 `make doctor` (`toven doctor --ensure`) is the single source of truth for required tooling: it walks the resolved task graph, reports every tool its tasks need (`cargo`, `ast-grep`, `mdbook`), and fails closed on a gap. CI provisions against that report and runs it as a fail-fast gate before the rest of the surface, so a missing tool surfaces once, up front, rather than mid-gate.
 
@@ -92,7 +96,7 @@ Toven's releases are hosted binary releases, not crates.io publications. Every w
 The release matrix is:
 
 | Archive target | Format | Archive name |
-|---|---|---|
+| --- | --- | --- |
 | `x86_64-unknown-linux-gnu` | `.tar.gz` | `toven-x86_64-unknown-linux-gnu.tar.gz` |
 | `aarch64-unknown-linux-gnu` | `.tar.gz` | `toven-aarch64-unknown-linux-gnu.tar.gz` |
 | `x86_64-apple-darwin` | `.tar.gz` | `toven-x86_64-apple-darwin.tar.gz` |
@@ -106,7 +110,7 @@ Every archive contains one directly runnable binary. The hosted Release also car
 `.github/workflows/release.yml` builds this matrix and publishes it behind the protected `release` environment's required-reviewer approval. It is dispatched manually (`workflow_dispatch`), never triggered by a `v*` tag push: `toven release publish` creates the tag itself, and a tag-triggered run would race its own immutable-tag preflight. Every asset is produced by an engine verb, not a bash script:
 
 | Job | What it runs | Result |
-|---|---|---|
+| --- | --- | --- |
 | `build` (per target) | `toven release package --target <triple>` | one packaged archive per target |
 | `assemble` | `toven release sbom` → `checksums` → `sign` → `verify --no-run` | staged SBOM, combined `SHA256SUMS`, its signature, a presence-checked asset set |
 | `publish` | `toven release publish --yes`, then `actions/attest-build-provenance`, then `toven release provenance` | the tag, the hosted Release, a build-provenance attestation cut by the trusted builder over `SHA256SUMS`, and Toven's verification that it exists |
@@ -117,7 +121,17 @@ CI provisions the tools (cosign, cargo-cyclonedx, `cross`) and holds the approva
 
 `verify` runs with `--no-run`: no single hosted runner can execute all five targets (two Linux, two macOS, one Windows), so post-publish verification is signature- and checksum-based across the whole set. The keyless `certificate-identity-regexp` and `certificate-oidc-issuer` it matches come from `[ecosystems.rust.release.sign]` in `toven.toml`, not a hard-coded string.
 
-The `publish-packages` job calls `.github/workflows/publish-packages.yml` as a reusable workflow after `publish` and `verify` succeed, rather than binding it to `release: published`. GitHub does not emit event-triggering webhooks for actions taken with the default `GITHUB_TOKEN` (recursion prevention), so a Release the pipeline creates would never fire that event — the package managers would silently stay behind. Calling it in-pipeline keeps the tap and bucket in lock-step with every published release; it is a no-op unless a `HOMEBREW_TAP_TOKEN` secret is configured, and `workflow_dispatch` remains for manual backfill.
+The `publish-packages` job calls `.github/workflows/publish-packages.yml` as a reusable workflow after `publish` and `verify` succeed, rather than binding it to `release: published`. GitHub does not emit event-triggering webhooks for actions taken with the default `GITHUB_TOKEN` (recursion prevention), so a Release the pipeline creates would never fire that event — the package managers would silently stay behind. Calling it in-pipeline keeps the tap and bucket in lock-step with every published release; it is a no-op unless a `HOMEBREW_TAP_TOKEN` secret is configured, and `workflow_dispatch` remains for manual backfill. Its job also runs in the `release` environment, so pushing to the tap and bucket takes its own approval.
+
+### Repository settings the owner configures
+
+Workflows cannot set these; configure them once on GitHub.
+
+- The `release` environment: required reviewers, and deployment limited to `main`.
+- `HOMEBREW_TAP_TOKEN`: a fine-grained token with `contents: write` on the tap and bucket only, stored as a `release` environment secret rather than a repository secret.
+- Branch protection on `main`: require the `CI Status` and `Conventional Commit title` checks.
+
+No registry offers OIDC publishing here: releases are signed and attested with the workflow's OIDC identity, and the tap and bucket are Git repositories that need a token.
 
 ## Dogfooding the binary Toven produces
 
@@ -152,12 +166,12 @@ Two kinds of artifacts have very different lifetimes: transient workflow-run art
 Workflow-run artifacts are ephemeral. They exist only to make a run reviewable and are pruned by GitHub once their retention window elapses:
 
 | Artifact | Workflow | Job | Retention |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `release-preview` (preview `release-preview.jsonl`, SBOM, dependency graphs) | `release.yml` | preview | 14 days |
 | `release-archive-<target>` (one packaged per-target archive) | `release.yml` | per-target build | 14 days |
 | `release-dist` (assembled `dist/` with every archive, SBOM, `SHA256SUMS`, signature, certificate) | `release.yml` | assemble | 14 days |
 | `release-publish-record` (`release-publish.jsonl` + `release-provenance.jsonl` mutation/provenance record) | `release.yml` | publish | 90 days |
-| `release-archive` (a locally built native-target archive) | `release-readiness.yml` | build | 7 days |
+| `release-archive` (a locally built native-target archive) | `ci.yml` | release-archive | 7 days |
 | `self-canary-release-preview` (`release-preview.jsonl` publish rehearsal) | `self-canary.yml` | dogfood | 14 days |
 | `self-canary-archive-<target>` (one packaged per-target archive) | `self-canary.yml` | per-target build | 14 days |
 | `self-canary-release-dist` (assembled `dist/` + provenance preview, through the self-generated binary) | `self-canary.yml` | assemble | 14 days |
@@ -192,8 +206,6 @@ When `act` is installed:
 
 ```bash
 make act-ci
-make act-supply-chain
-make act-release-readiness
 ```
 
 These commands reproduce workflow structure locally but do not replace GitHub-hosted identity, signing, provenance, or release verification.

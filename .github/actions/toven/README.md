@@ -23,7 +23,7 @@ Install only, then invoke Toven yourself (the binary is on `PATH` and exposed as
 ## Inputs
 
 | Input | Default | Description |
-|---|---|---|
+| --- | --- | --- |
 | `version` | `""` (the action's release) | Immutable release tag to install (e.g. `v0.1.0-alpha.3`). Empty installs the release the pinned action commit belongs to, read from the workspace version in Toven's root `Cargo.toml` at that SHA. Set it only to install a different release. |
 | `repo` | `kbukum/toven` | Source repository that publishes the release. |
 | `target` | `""` (auto) | Override the auto-detected Rust target triple. |
@@ -36,7 +36,7 @@ Install only, then invoke Toven yourself (the binary is on `PATH` and exposed as
 ## Outputs
 
 | Output | Description |
-|---|---|
+| --- | --- |
 | `toven` | Absolute path to the installed binary. |
 | `version` | Version string reported by `toven --version`. |
 | `cache-hit` | `"true"` when the binary was served from the runner tool cache. |

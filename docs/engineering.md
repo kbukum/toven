@@ -7,7 +7,7 @@ Each rule says how it is checked. **Gate** means a command fails when the rule i
 ## Read when
 
 | You are… | Read |
-|---|---|
+| --- | --- |
 | Starting any change | [Stance](#stance), [workflow](#workflow), [Definition of Done](#definition-of-done) |
 | Adding a crate, module, port, or adapter | [Placement and layering](#placement-and-layering), [file layout](#file-layout), [reuse rskit first](#reuse-rskit-first) |
 | Adding shared helpers (errors, fs, git, process, config, logging) | [Reuse rskit first](#reuse-rskit-first) |
@@ -21,7 +21,7 @@ Each rule says how it is checked. **Gate** means a command fails when the rule i
 ## Where guidance lives
 
 | Topic | Owner |
-|---|---|
+| --- | --- |
 | What Toven is, status, quickstart | [README](https://github.com/kbukum/toven/blob/main/README.md) |
 | Product concepts | [Core concepts](product.md) |
 | Where code goes: layers, crate roles, flows | [Architecture](architecture.md) |
@@ -65,11 +65,11 @@ make doctor   # fail closed if a tool the task graph needs is missing
 make check    # the canonical full gate
 ```
 
-`make check` runs `check-static` plus `test`. Read those two recipes in the `Makefile` for the exact list; this page does not copy it. Most gates run through Toven itself. [Self-hosting and CI](self-hosting.md#canonical-gate) explains how.
+`make check` runs `check-static`, `audit`, `repo-checks`, and `test`. Read those recipes in the `Makefile` for the exact list; this page does not copy it. Most gates run through Toven itself. [Self-hosting and CI](self-hosting.md#canonical-gate) explains how. `repo-checks` needs [pre-commit](https://pre-commit.com) and a Go and Node.js toolchain for its hooks; `make hooks` also installs them as git hooks.
 
 Other targets cover one concern: list them with `grep -E '^[a-z-]+:' Makefile`. During iteration, scope to the changed crate with `cargo clippy -p <crate>` and `cargo test -p <crate>`; the [validate skill](https://github.com/kbukum/toven/blob/main/.github/skills/validate/SKILL.md) shows the exact commands.
 
-CI runs these gates on every pull request: `ci.yml` (`make doctor`, `make check-static`, `make doctest`, sharded nextest), `supply-chain.yml` (`make deny`, `make coverage`, CodeQL), `pr-title.yml` (Conventional Commit title), and `release-readiness.yml` (release dry run and previews). `self-canary.yml` runs the gates through a freshly packaged binary on pushes to `main`.
+CI runs these gates on every pull request in `ci.yml`, whose `CI Status` job requires every job; `pr-title.yml` checks the Conventional Commit title. `self-canary.yml` runs the gates through a freshly packaged binary on pushes to `main`, and `mutation.yml` runs mutation testing weekly.
 
 A green gate is necessary, not sufficient. Rules marked **Review** below are not checked by any gate.
 
@@ -90,7 +90,7 @@ A green gate is necessary, not sufficient. Rules marked **Review** below are not
 The core crates orchestrate a task graph but know nothing about cargo, go, mdbook, or ast-grep. A language- or tool-specific gate lives in an adapter or in configuration, never as a hard-coded verb in core. Place a gate by what it is bound to:
 
 | Gate | Nature | Home |
-|---|---|---|
+| --- | --- | --- |
 | `doctest` | Rust-specific | A `toven-rust` default task reusing `TaskKind::Test` |
 | `deny` (cargo-deny) | Rust-specific, opt-in (needs `deny.toml`) | A repo-declared `[ecosystems.rust.tasks.deny]` task |
 | `structure` (ast-grep), `docs-build` (mdbook) | Tool-specific, language-agnostic | `[ecosystems.command.tasks.*]`, the generic-tool adapter |
@@ -191,9 +191,9 @@ Before adding errors, configuration, validation, filesystem, Git, process, loggi
 ## Supply chain and release
 
 - `Cargo.lock` is committed and in sync. (Gate: `--locked` on Makefile and CI Cargo runs)
-- Advisories, licenses, bans, and sources pass `deny.toml`. (Gate: `make deny`)
+- Advisories, licenses, bans, and sources pass `deny.toml`, and RustSec advisories pass `.cargo/audit.toml`. (Gate: `make deny`, `make audit`)
 - `rskit-*` version pins in the root `Cargo.toml` match the submodule crates. (Gate: path dependency resolution fails on a mismatch)
-- GitHub Actions are pinned by commit SHA. (Review; Dependabot keeps pins current)
+- GitHub Actions are pinned by commit SHA and tools by exact version. (Gate: `zizmor` in `make repo-checks`; Dependabot keeps pins current)
 - New dependencies are justified; test-only ones go in `[dev-dependencies]`. (Review)
 - Pull request titles follow Conventional Commits (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`). (Gate: `pr-title.yml`)
 - Releases ship signed checksums, an SBOM, and build provenance. (Gate: `release.yml`) The [release skill](https://github.com/kbukum/toven/blob/main/.github/skills/release/SKILL.md) owns the procedure.
@@ -203,14 +203,13 @@ Before adding errors, configuration, validation, filesystem, Git, process, loggi
 These rules are written down but no gate checks them yet. That is intentional for now and open to revisit; a reviewer covers them meanwhile.
 
 | Rule | Why no gate yet |
-|---|---|
+| --- | --- |
 | Layer direction beyond cycles | No dependency-direction check; candidate: a small `cargo metadata` script |
 | No `unwrap`/`expect`, no printing in libraries | The clippy `unwrap_used`, `expect_used`, `print_stdout`, `print_stderr` restriction lints are not enabled |
 | `#[non_exhaustive]` on growing enums | No lint exists for intent |
 | One shared double per port, no inline TOML in tests | No structural rule yet |
-| SHA-pinned actions | No workflow linter (for example `zizmor` or `actionlint`) in CI |
-| Toolchain pin matches CI matrix | No check compares `rust-toolchain.toml` with workflow matrices |
-| Markdown links, anchors, and hard-wrapping | No Markdown link or style checker in CI |
+| Toolchain pin matches CI matrix | No check compares `rust-toolchain.toml` with workflow versions |
+| Markdown hard-wrapping | `markdownlint` runs with line length off; nothing rejects wrapped prose |
 | Unused dependencies | `cargo machete` is not in CI |
 | Public API change detection | `cargo semver-checks` is not used; nothing is published to crates.io |
 | `# Errors` / `# Panics` rustdoc sections | `missing_errors_doc` and `missing_panics_doc` are allowed in `[workspace.lints]` |

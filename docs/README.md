@@ -5,7 +5,7 @@ Toven plans and runs development, CI, coverage, and release work across multi-mo
 ## Choose a path
 
 | Goal | Start here |
-|---|---|
+| --- | --- |
 | Install Toven and run a first task | [Getting started](getting-started.md) |
 | Understand the product before adopting it | [Core concepts](product.md) |
 | Configure a repository | [Configuration guide](config/README.md) |

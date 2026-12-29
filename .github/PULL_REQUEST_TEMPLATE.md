@@ -1,3 +1,4 @@
+<!-- markdownlint-disable-file MD041 -- GitHub shows the PR title as the heading. -->
 <!--
 Thank you for contributing to Toven.
 
@@ -37,7 +38,7 @@ A short itemized list to help reviewers and automated review tools understand th
 
 <!-- List the checks actually run. Prefer scoped checks for the changed crate; run `make check` for cross-cutting or release-bound changes. Prose-only changes need doc checks only. -->
 
-- [ ] Scoped checks: 
+- [ ] Scoped checks:
 - [ ] `make check`
 - [ ] Doc checks (`make docs-build`, link review)
 

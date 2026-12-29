@@ -1,0 +1,64 @@
+name: Copilot setup steps
+
+# Prepares the Copilot coding agent's environment. It also runs on changes to
+# this file so a broken setup is caught before it merges.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+  pull_request:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+
+permissions: {}
+
+concurrency:
+  group: copilot-setup-steps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Copilot only picks up a job with this exact name.
+  copilot-setup-steps:
+    name: Copilot setup steps
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.97 --profile minimal --component clippy,rustfmt,llvm-tools-preview
+          rustup override set 1.97
+
+      - name: Install Go toolchain
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.12"
+          cache: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.24.0"
+
+      - name: Install gate tooling
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-nextest@0.9.152,cargo-deny@0.19.0,cargo-audit@0.23.0,cargo-llvm-cov@0.8.5,cargo-cyclonedx@0.5.9,ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1
+
+      - name: Install pre-commit hooks
+        run: |
+          pipx install pre-commit==4.7.0
+          pre-commit install-hooks
+
+      - name: Fetch dependencies
+        run: cargo fetch --locked

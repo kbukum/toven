@@ -107,7 +107,7 @@ post = ["docs-build"]
 ## Main release keys
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `strategy` | `"semver-cascade"` or `"manifest"` | `"semver-cascade"` | How the next version is chosen |
 | `level` | `"patch"`, `"minor"`, `"major"`, or `"auto"` | `"auto"` | Bump for changed modules |
 | `dependent_version` | `"bump"` or `"upgrade"` | `"bump"` | Whether a dependent gets its own release after a dependency floor changes |
@@ -157,7 +157,7 @@ A pushing release usually updates the release branch and tags. Set `push_branch 
 - **`manifest`** cuts exactly `v${manifest version}` when the manifest version is ahead of the last release tag. If it is equal to or behind the baseline, previews report nothing to release and mutating runs fail closed with a typed error. `--pre` is invalid with `manifest` because the channel already lives in the declared version. Explicit argv such as `--set-version`, `--patch`, `--minor`, and `--major` still wins over either strategy.
 
 | Baseline tag | Declared `Cargo.toml` | `semver-cascade` | `manifest` |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `0.1.0-alpha.1` | `0.1.0-alpha.1` | `0.1.0` | Nothing to release in preview; fail closed in a run |
 | `0.1.0-alpha.1` | `0.1.0-alpha.2` | `0.1.0` | `0.1.0-alpha.2` |
 | `0.1.0-alpha.2` | `0.1.0` | `0.1.0` | `0.1.0` |
@@ -179,7 +179,7 @@ branch_channels = { next = "alpha" }
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `channels` | string list | `[]` | Allowed semver prerelease channels |
 | `branch_channels` | string map | `{}` | Branch-to-channel defaults |
 
@@ -201,7 +201,7 @@ roll = false
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `path` | string | `"CHANGELOG.md"` | Project-relative changelog path |
 | `required` | boolean | `false` | Require a changelog entry for each directly changed release unit |
 | `roll` | boolean | `false` | During `release bump`, move `## [Unreleased]` content under a versioned heading |
@@ -218,7 +218,7 @@ readiness = ["clean-tree", "registry-idempotent"]
 ```
 
 | Check | Meaning |
-|---|---|
+| --- | --- |
 | `clean-tree` | Every member working tree must have no uncommitted changes |
 | `registry-idempotent` | Registry-published modules must not declare a version already published to the registry |
 
@@ -235,7 +235,7 @@ pattern = '{module} = "{version}"'
 ```
 
 | Key | Type | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `files` | string list | Repo-relative file globs (`*`/`?`) whose lines carry version pins |
 | `pattern` | string | Per-line pin pattern, a template over `{module}` and `{version}` |
 
@@ -266,7 +266,7 @@ assets = ["dist/core.tar.gz", "dist/SHA256SUMS"]
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `forge` | `"github"` or `"gitlab"` | None | Hosted-release adapter; no hosted Release is cut when unset |
 | `draft` | boolean | `false` | Cut the hosted Release as a draft |
 | `prerelease` | boolean | Derived from the version | Mark the hosted Release as a prerelease |
@@ -289,7 +289,7 @@ Hosted Release rehearsal is mutation-free. Real hosted Release creation runs aft
 ## Registry, tag-only, and excluded modules
 
 | Policy | Rust | Go | JavaScript |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Registry | Publish the crate, then verify the immutable registry version | Not applicable | Pack and publish the package to the npm registry |
 | Tag-only | Create the immutable tag without registry publication | The tag is the release | Create the tag; a `"private": true` package opted in with `exclude = false` is tag-only |
 | Excluded module | Do not version, tag, publish, or host | Do not version or tag | Do not version, tag, or publish; the default for `"private": true` packages |
@@ -345,7 +345,7 @@ issuer = "https://token.actions.githubusercontent.com"
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `enabled` | boolean | `false` | Enable artifact signing |
 | `signer` | string | Signer default | Non-secret signer identity or key selection |
 | `identity` | string | None | Keyless verification identity regexp for `release verify --download` |
@@ -383,7 +383,7 @@ sign = true
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `registry` | string | Required | Primary registry the image is pushed to |
 | `mirrors` | string list | `[]` | Additional registries that receive the same digest |
 | `name` | template string | Required | Image name template |
@@ -401,7 +401,7 @@ sign = true
 `entrypoint` models who creates the release tag and hosted Release.
 
 | Value | Meaning |
-|---|---|
+| --- | --- |
 | `"toven"` | Toven bumps versions, writes the release commit, creates and pushes the tag, publishes, and cuts the hosted Release |
 | `"maintainer"` | A maintainer owns the release tag and any hosted Release. Toven verifies those existing inputs, then runs the remaining configured publish and verification phases. It never creates, edits, content-verifies, or attaches assets to the maintainer's Release |
 
@@ -422,7 +422,7 @@ Two orthogonal knobs describe how a release train tags and how it decides what c
 `tag_mode` chooses **which tags a run creates**:
 
 | Value | Tags created |
-|---|---|
+| --- | --- |
 | `per-module` | One tag per released module from its own `tag_format`. The umbrella module's own tag is not created. |
 | `umbrella` | Only the single umbrella module's tag (e.g. `v1.2.3`); per-module tags are skipped. |
 | `both` | Per-module tags for traceability **and** the umbrella tag. |
@@ -430,7 +430,7 @@ Two orthogonal knobs describe how a release train tags and how it decides what c
 `baseline` chooses **where change detection anchors** a module's baseline — the point a run diffs against to decide whether the module changed and how far to bump:
 
 | Value | Anchor |
-|---|---|
+| --- | --- |
 | `own-tag` | The module's own latest matching release tag. |
 | `umbrella-tag` | The member's umbrella tag: both the anchor version and the diff ref come from it. |
 | `registry` | The registry's max published version for idempotency; the diff ref is the module's own tag. |
@@ -503,7 +503,7 @@ preview = ["release", "--snapshot", "--clean"]
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `phases.<phase>.backing` | `"native"` or `"delegated"` | `"native"` | How the phase is backed |
 | `phases.<phase>.delegated.tool` | string | Required for delegated phases | External executable |
 | `phases.<phase>.delegated.args` | string list | None | Fixed leading args for the mutating invocation |

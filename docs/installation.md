@@ -51,7 +51,7 @@ scoop install toven
 Each hosted release provides one fixed-name archive per target — `toven-<target>.tar.gz`, except Windows, which uses `.zip`:
 
 | Platform | Rust target |
-|---|---|
+| --- | --- |
 | Linux x86-64 with glibc | `x86_64-unknown-linux-gnu` |
 | Linux ARM64 with glibc | `aarch64-unknown-linux-gnu` |
 | macOS x86-64 | `x86_64-apple-darwin` |

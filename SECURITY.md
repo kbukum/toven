@@ -7,7 +7,7 @@ How to report vulnerabilities privately and what security guarantees Toven curre
 Toven is in **alpha**. Signed binary prereleases are published on the [Releases page](https://github.com/kbukum/toven/releases); no crate is published to crates.io. Security fixes target the latest alpha line and the `main` branch.
 
 | Version | Supported |
-|---------|-----------|
+| --------- | ----------- |
 | `main` (development branch) | :white_check_mark: |
 | Latest alpha prerelease | :white_check_mark: |
 | Older prereleases | :x: |
@@ -28,7 +28,7 @@ Do **not** open a public GitHub issue for security reports.
 ### Response SLA
 
 | Step | Target |
-|------|--------|
+| ------ | -------- |
 | Acknowledgment | 48 hours |
 | Review & severity | 5 business days |
 | Fix available | 30 calendar days (critical), 90 days (high/medium) |

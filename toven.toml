@@ -102,6 +102,8 @@ shared_inputs = ["Cargo.lock"]
 # edit re-runs the gate.
 [ecosystems.rust.tasks.deny]
 argv = ["cargo", "deny", "check", "advisories", "bans", "licenses", "sources", "{args}"]
+# The advisory database changes without any repository change.
+cacheable = false
 fan_out = "whole-workspace"
 kind = "lint"
 shared_inputs = ["Cargo.lock", "deny.toml"]
@@ -158,6 +160,8 @@ shared_inputs = ["Cargo.lock"]
 
 [ecosystems.rust.tasks.vuln]
 argv = ["cargo", "audit", "--file", "{workspace.root}/Cargo.lock", "{args}"]
+# The advisory database changes without any repository change.
+cacheable = false
 fan_out = "whole-workspace"
 shared_inputs = ["Cargo.lock"]
 

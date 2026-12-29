@@ -25,7 +25,7 @@ Argv-first development and CI task planner, alpha and pre-stable. `crates/*` own
 ## Where to read
 
 | Task | Section |
-|---|---|
+| --- | --- |
 | Crate, module, port, or adapter placement | [Placement and layering](../docs/engineering.md#placement-and-layering), [architecture](../docs/architecture.md) |
 | Shared helpers | [Reuse rskit first](../docs/engineering.md#reuse-rskit-first) |
 | Argv, subprocesses, secrets, concurrency | [Security and runtime correctness](../docs/engineering.md#security-and-runtime-correctness) |

@@ -15,18 +15,33 @@ export NEXTEST_PROFILE ?= default
 # binary for speed with `make TOVEN=toven check`.
 TOVEN ?= cargo run --quiet --locked -p toven --
 
-.PHONY: check doctor fmt fmt-check lint test test-nextest doctest structure doc docs-serve docs-build deny coverage affected smoke smoke-repo benchmark golden bless verify-release-platform release-dry-run release-plan act-ci act-supply-chain act-release-readiness check-static
+.PHONY: check doctor fmt fmt-check lint test test-nextest doctest structure doc docs-serve docs-build deny audit coverage affected repo-checks hooks mutants smoke smoke-repo benchmark golden bless verify-release-platform release-dry-run release-plan act-ci check-static
 
 # Canonical local/CI gate for the virtual workspace. Every non-exempt gate
-# resolves through Toven (see docs/self-hosting.md); `fmt-check`
-# is the one documented native exception (a single fast workspace rustfmt pass).
-check: check-static test
+# resolves through Toven (see docs/self-hosting.md); `fmt-check` (a single fast
+# workspace rustfmt pass) and `repo-checks` (pre-commit, which pins its own
+# tools) are the documented native exceptions.
+check: check-static audit repo-checks test
 
-# The non-test half of `check`: every gate except the nextest/doctest suite. CI
-# runs this per toolchain while sharding the nextest suite across runners with
-# `cargo nextest ... --partition`; locally `make check` still runs the identical
-# set of gates via the `check -> check-static + test` composition.
+# The Rust gates except the advisory audit and the nextest/doctest suite. CI runs
+# this per toolchain while the other jobs run `audit`, `repo-checks`, and the
+# sharded nextest suite (`cargo nextest ... --partition`).
 check-static: fmt-check lint structure doc deny release-dry-run
+
+# Repository hygiene: secrets, workflows, shell, Markdown, links, and the agent
+# guard, run by the same pinned pre-commit hooks as `make hooks` installs.
+repo-checks:
+	SKIP=cargo-fmt pre-commit run --all-files --show-diff-on-failure
+	pre-commit run --all-files --hook-stage manual gitleaks-history
+
+# Install the git hooks (commit: fast checks and staged secret scan; push:
+# history scan, lint, structure, deny, audit, tests).
+hooks:
+	pre-commit install --install-hooks
+
+# RustSec advisory audit through Toven's `vuln` task; policy in .cargo/audit.toml.
+audit:
+	$(TOVEN) run vuln
 
 # Whole-graph tool audit: report every tool the resolved task graph needs and
 # fail closed if any is missing (never installs). This is the single source of
@@ -170,8 +185,7 @@ release-plan:
 act-ci:
 	act pull_request -W .github/workflows/ci.yml
 
-act-supply-chain:
-	act pull_request -W .github/workflows/supply-chain.yml
-
-act-release-readiness:
-	act pull_request -W .github/workflows/release-readiness.yml
+# Mutation testing for security-relevant modules (scope in .cargo/mutants.toml).
+# Slow; not part of `check`. CI runs it weekly and on demand.
+mutants:
+	cargo mutants --no-shuffle

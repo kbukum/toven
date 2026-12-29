@@ -27,7 +27,7 @@ Generate a starter file with [`toven init`](../commands/init.md).
 ## Top-level sections
 
 | Section | Required? | Purpose |
-|---|---:|---|
+| --- | ---: | --- |
 | `[project]` | Yes | Repository identity, root, and affected baseline |
 | `[toven]` | No | Output, concurrency, live view, includes, cache, drivers, and git auth |
 | `[ecosystems.<id>]` | No | Discovery, run strategy, tasks, coverage, and release policy for one adapter |
@@ -51,7 +51,7 @@ global_inputs = [".github/workflows/*", "Makefile", "toven.toml"]
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `name` | string | Required | Human-facing project name |
 | `root` | string | `"."` | Workspace root, resolved relative to `toven.toml` |
 | `base_ref` | string | None | Git ref used when affected commands do not receive `--base` |
@@ -77,8 +77,8 @@ push_token_env = ["GITHUB_TOKEN", "GH_TOKEN"]
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
-| `report` | `"human"` or `"json"` | `"human"` | Default report format; `json` emits JSON Lines, and the CLI override is `--output human|jsonl` |
+| --- | --- | --- | --- |
+| `report` | `"human"` or `"json"` | `"human"` | Default report format; `json` emits JSON Lines, and the CLI override is `--output human\|jsonl` |
 | `max_parallel` | integer | Engine default | Global concurrency ceiling |
 | `compute_budget` | `"auto"`, `"inherit"`, or integer | `"auto"` | CPU parallelism handed to each spawned tool (see [Compute budget](#compute-budget)) |
 | `view` | `"auto"`, `"tiles"`, `"panes"`, or `"stream"` | `"auto"` | Live per-unit output shape for interactive runs |
@@ -102,7 +102,7 @@ Included files provide defaults. The canonical `toven.toml` wins on scalar and t
 Injection never overrides a value you set yourself. If the same variable is already set explicitly for the run (through the invocation environment) or is inherited non-empty from the parent process (an exported `GOMAXPROCS`), that value wins and the computed share is not applied. So `auto` may inject nothing when the environment already pins the variable — the budget only fills in a share where you have not.
 
 | Value | Meaning |
-|---|---|
+| --- | --- |
 | `"auto"` (default) | Size the total budget to the host's available CPUs, then split it across the wave |
 | integer (`8`) | Use a fixed total thread budget, split across the wave |
 | `"inherit"` or `0` | Inject nothing; every tool keeps its own default parallelism |
@@ -134,7 +134,7 @@ exclude = ["fuzz"]
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `manifests` | `"auto"` or string list | `"auto"` | Cargo workspace roots to manage |
 | `exclude` | string list | `[]` | Workspace directories or manifest paths skipped only when `manifests = "auto"` |
 
@@ -153,7 +153,7 @@ modules = "auto"
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `modules` | `"auto"` or string list | `"auto"` | `go.mod` modules to manage |
 
 With `go.work`, `"auto"` uses its members. Without `go.work`, Toven discovers the root `go.mod` plus first-level nested modules. Use an explicit list to freeze the set:
@@ -180,7 +180,7 @@ exclude = ["examples"]
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `roots` | `"auto"` or string list | `"auto"` | Root `package.json` files to manage |
 | `exclude` | string list | `[]` | Repo-relative directories skipped by discovery |
 | `package_manager` | table of root directory → `"npm"`, `"pnpm"`, `"yarn"`, or `"bun"` | `{}` | Per-root package manager override; the key is the root directory (`"."` for the repository root), and a key that is not a root is an error |
@@ -256,7 +256,7 @@ label = "npm"
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `modules` | array of tables | `[]` | Declared modules; the command adapter does not probe modules |
 | `modules[].name` | string | Required | Module name, unique within `command` |
 | `modules[].root` | string | Required | Repo-relative module root |
@@ -272,7 +272,7 @@ label = "npm"
 Every ecosystem also accepts these shared keys:
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `run_strategy` | `"leaf-to-top"` or `"unordered"` | Adapter default | Wave ordering for the ecosystem |
 | `compute_budget` | `"auto"`, `"inherit"`, or integer | Inherit from `[toven].compute_budget` | Ecosystem-specific compute-budget override |
 | `tasks` | table | `{}` | Complete authored task table |
@@ -298,7 +298,7 @@ fail_if_output = false
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `kind` | task kind | Derived from the task name, else default | Recognition attribute |
 | `argv` | string list | Required | Exact argument-vector template |
 | `selector` | string list | `[]` | Module selector inserted at `{module.selector}` |
@@ -321,7 +321,7 @@ Toven keeps authored argv unchanged. Templates expand selectors and Toven variab
 Every task runs with the project root as its working directory. Path variables other than `{project.root}` are relative to that root, so they stay stable across machines and in cache keys. If a command changes directory first (for example `sh -c 'cd {module.root} && …'`), a later relative path no longer points where you expect; use `{project.root}` to build an absolute path instead.
 
 | Variable | Value |
-|---|---|
+| --- | --- |
 | `{args}` | Passthrough arguments after `--`, spliced as separate argv items |
 | `{project.root}` | Absolute path of the project root |
 | `{workspace.root}` | The module's workspace root, relative to the project root (`.` for the root) |
@@ -394,7 +394,7 @@ allow_groups = ["core"]
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `description` | string | None | What the group is; shown by `toven groups` |
 | `ecosystem` | string | None | Default ecosystem for bare module names |
 | `modules` | string list | `[]` | Group members, bare names or `ecosystem:module` refs |
@@ -450,7 +450,7 @@ base_ref = "origin/main"
 ```
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `name` | string | Required | Unique member name |
 | `root` | string | Required | Member repository root, relative to the umbrella config |
 | `base_ref` | string | Member default | Per-member change baseline |
@@ -474,7 +474,7 @@ pre = ["validate"]
 ```
 
 | Verb key | Wraps |
-|---|---|
+| --- | --- |
 | `run` | `toven run <task>` (and the bare argv-first task form) |
 | `plan` | `toven plan <task>` |
 | `coverage` | `toven coverage` |
@@ -487,7 +487,7 @@ pre = ["validate"]
 Each block takes two optional string lists:
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `pre` | string list | `[]` | Task references run before the verb, fail-closed |
 | `post` | string list | `[]` | Task references run after the verb succeeds |
 

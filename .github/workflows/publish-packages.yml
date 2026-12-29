@@ -28,6 +28,10 @@ on:
         description: Release tag to publish manifests for (e.g. v0.1.0-alpha.2)
         required: true
         type: string
+    secrets:
+      HOMEBREW_TAP_TOKEN:
+        description: Fine-grained PAT with contents:write on the tap and bucket repositories
+        required: false
   workflow_dispatch:
     inputs:
       version:
@@ -46,6 +50,9 @@ jobs:
   publish:
     name: Update Homebrew tap and Scoop bucket
     runs-on: ubuntu-latest
+    # The tap PAT can push to other repositories; the protected environment
+    # requires approval before this job can read it.
+    environment: release
     env:
       TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
       VERSION: ${{ inputs.version }}
@@ -66,6 +73,8 @@ jobs:
       - name: Checkout Toven
         if: steps.gate.outputs.enabled == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Download the release checksums
         if: steps.gate.outputs.enabled == 'true'
@@ -87,6 +96,7 @@ jobs:
           # command argv or remote URLs (safe against debug/error log leaks).
           helper="$(mktemp)"
           chmod 700 "${helper}"
+          # shellcheck disable=SC2016 # The helper expands TAP_TOKEN when git runs it.
           printf '#!/bin/sh\nprintf "%%s\\n" "${TAP_TOKEN}"\n' >"${helper}"
           echo "GIT_ASKPASS=${helper}" >> "${GITHUB_ENV}"
           git config --global credential.https://github.com.username x-access-token

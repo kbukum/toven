@@ -14,31 +14,69 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  RUST_VERSION: "1.97"
+  GO_VERSION: "1.26.12"
+  NODE_VERSION: "24.24.0"
+  COSIGN_VERSION: v2.6.0
+
 jobs:
-  rust:
-    name: Rust ${{ matrix.rust }}
+  repo-checks:
+    name: Repository checks
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        rust:
-          - "1.97"
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-
-      - name: Install Rust toolchain
-        run: |
-          rustup toolchain install "${{ matrix.rust }}" --profile minimal --component clippy,rustfmt
-          rustup override set "${{ matrix.rust }}"
+          # The secret scan reads the full history.
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Install Go toolchain
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.26"
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install pre-commit
+        run: pipx install pre-commit==4.7.0
+
+      - name: Cache hook environments
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: Run repository checks
+        run: make repo-checks
+
+  rust:
+    name: Rust 1.97
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install "${RUST_VERSION}" --profile minimal --component clippy,rustfmt
+          rustup override set "${RUST_VERSION}"
+
+      - name: Install Go toolchain
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
           cache: false
 
       - name: Cache Rust build artifacts
@@ -51,9 +89,9 @@ jobs:
       # publish-train golden scenarios). mdbook + mdbook-mermaid back the
       # command-ecosystem `docs-build` gate the `doctor` audit requires.
       - name: Install task-graph tooling
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: cargo-nextest,ast-grep,mdbook,mdbook-mermaid
+          tool: cargo-nextest@0.9.152,ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1
 
       - name: Show tool versions
         run: |
@@ -80,10 +118,9 @@ jobs:
         run: make doctor
 
       # The non-test gates (fmt-check, lint, structure, doc, deny,
-      # release-dry-run) plus doctests. The
-      # nextest suite runs separately in the sharded `test` job below; together
-      # they equal `make check`. Doctests are not sharded (nextest does not run
-      # them) so they stay here, once per toolchain run.
+      # release-dry-run) plus doctests. The nextest suite runs separately in the
+      # sharded `test` job below; with `repo-checks` and `audit` they equal
+      # `make check`. Doctests are not sharded (nextest does not run them).
       - name: Run static checks
         run: make check-static
 
@@ -91,20 +128,17 @@ jobs:
         run: make doctest
 
   test:
-    name: Test ${{ matrix.rust }} (shard ${{ matrix.shard }}/3)
+    name: Test 1.97 (shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     env:
       # Real-subprocess integration tests use the nextest CI profile (retries +
       # slow-timeout). Sharding with `--partition count:N/3` splits the suite
       # across runners for a wall-clock win without changing what runs; the union
-      # of the three shards is the full suite. Coverage runs on the single
-      # supported toolchain (1.97), matching the rskit foundation floor.
+      # of the three shards is the full suite.
       NEXTEST_PROFILE: ci
     strategy:
       fail-fast: false
       matrix:
-        rust:
-          - "1.97"
         shard:
           - 1
           - 2
@@ -115,25 +149,26 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
+          persist-credentials: false
 
       - name: Install Rust toolchain
         run: |
-          rustup toolchain install "${{ matrix.rust }}" --profile minimal --component clippy,rustfmt
-          rustup override set "${{ matrix.rust }}"
+          rustup toolchain install "${RUST_VERSION}" --profile minimal --component clippy,rustfmt
+          rustup override set "${RUST_VERSION}"
 
       - name: Install Go toolchain
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.26"
+          go-version: ${{ env.GO_VERSION }}
           cache: false
 
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: cargo-nextest
+          tool: cargo-nextest@0.9.152
 
       # The toven-js smokes drive real npm, pnpm, Yarn 4, and Bun installs and
       # skip without them. Node 24 bundles npm and Corepack; Corepack provides
@@ -141,7 +176,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Enable Corepack (pnpm, Yarn)
         run: corepack enable pnpm yarn
@@ -154,4 +189,241 @@ jobs:
       - name: Run test shard
         env:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
-        run: cargo nextest run --workspace --all-targets --all-features --profile ci --partition count:${{ matrix.shard }}/3
+          SHARD: ${{ matrix.shard }}
+        run: cargo nextest run --locked --workspace --all-targets --all-features --profile ci --partition "count:${SHARD}/3"
+
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install "${RUST_VERSION}" --profile minimal
+          rustup override set "${RUST_VERSION}"
+
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked --version 0.19.0
+
+      # `doctor` audits the whole resolved task graph, so its referenced tools
+      # (ast-grep for structure, mdbook + mdbook-mermaid for docs-build) must be
+      # present for the gate to pass.
+      - name: Install task-graph tooling
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1,cargo-audit@0.23.0
+
+      - name: Doctor (required-tool gate)
+        run: make doctor
+
+      - name: Run license, ban, source, and advisory audit
+        run: make deny
+
+      - name: Run RustSec advisory audit
+        run: make audit
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install "${RUST_VERSION}" --profile minimal --component llvm-tools-preview --component rustfmt
+          rustup override set "${RUST_VERSION}"
+
+      - name: Install Go toolchain
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Install cargo-llvm-cov
+        run: cargo install cargo-llvm-cov --locked --version 0.8.5
+
+      # The rust publish-train golden scenarios shell out to the plugin.
+      - name: Install cargo-cyclonedx
+        # Version-pinned but not `--locked`; see the `rust` job.
+        run: cargo install cargo-cyclonedx --version 0.5.9
+
+      - name: Install task-graph tooling
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1
+
+      - name: Doctor (required-tool gate)
+        run: make doctor
+
+      - name: Run coverage gate
+        run: make coverage
+
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload CodeQL results
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: rust
+
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+
+  # Non-mutating release-readiness previews. Real release tags are created by
+  # `toven release publish` inside the gated `release.yml`.
+  crate-dry-run:
+    name: Crate dry run
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install "${RUST_VERSION}" --profile minimal
+          rustup override set "${RUST_VERSION}"
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Run release dry run
+        run: make release-dry-run
+
+  release-plan:
+    name: Release plan preview
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install "${RUST_VERSION}" --profile minimal
+          rustup override set "${RUST_VERSION}"
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Install cargo-cyclonedx
+        # Version-pinned but not `--locked`; see the `rust` job.
+        run: cargo install cargo-cyclonedx --version 0.5.9
+
+      - name: Preview release plan, readiness, SBOM, and dependency graphs
+        run: make release-plan
+
+      # `make release-plan` runs `toven release sbom`, the single source of the
+      # CycloneDX SBOM that `release.yml` ships.
+      - name: Upload the release SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: toven-sbom
+          path: target/toven/release/sbom/*.cdx.json
+          if-no-files-found: error
+          retention-days: 7
+
+  release-archive:
+    name: Release archive
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install "${RUST_VERSION}" --profile minimal
+          rustup override set "${RUST_VERSION}"
+
+      - name: Build the release archive
+        run: |
+          target="$(rustc -vV | sed -n 's/^host: //p')"
+          cargo build --locked --release -p toven --target "${target}"
+          cargo run --locked -p toven -- release package --target "${target}" --output jsonl
+
+      - name: Upload the release archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-archive
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  signing-readiness:
+    name: Signing readiness
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: ${{ env.COSIGN_VERSION }}
+
+      - name: Verify cosign installation
+        run: |
+          cosign version
+          cosign sign-blob --help >/dev/null
+
+  # The single required check: green only when every job above succeeded.
+  ci-status:
+    name: CI Status
+    if: ${{ always() }}
+    needs:
+      - repo-checks
+      - rust
+      - test
+      - dependency-audit
+      - coverage
+      - codeql
+      - crate-dry-run
+      - release-plan
+      - release-archive
+      - signing-readiness
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "${RESULTS}" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "${RESULTS}" | jq -e 'all(.[]; .result == "success")' >/dev/null

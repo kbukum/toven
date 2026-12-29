@@ -208,7 +208,9 @@ runs:
       shell: bash
       env:
         RESOLVED_DIR: ${{ steps.setup.outputs.install-dir }}
-      run: |
+      # Installing onto PATH is this action's purpose; the directory comes from
+      # the calling workflow's own inputs.
+      run: | # zizmor: ignore[github-env]
         set -euo pipefail
 
         toven="${RESOLVED_DIR}/toven"
