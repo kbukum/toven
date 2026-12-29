@@ -109,7 +109,7 @@ pub(crate) fn discover(
                 workspace_root.clone(),
                 ToolchainTag::new(GO_TOOL),
             );
-            blast::annotate_workspace(&mut workspace, &workspace_root, is_work);
+            blast::annotate_workspace(&mut workspace, &workspace_root, is_work)?;
             slot.insert(workspace);
         }
 

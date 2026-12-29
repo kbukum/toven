@@ -12,6 +12,9 @@
 //! `go.work` manifest itself selects its members), whereas a lone module pins
 //! them in its own `go.sum`.
 
+use std::path::Path;
+
+use rskit_errors::AppResult;
 use toven_model::{RepoPath, Workspace};
 
 /// The checksum file a lone (non-`go.work`) module shares.
@@ -23,15 +26,25 @@ const WORK_FILE: &str = "go.work";
 /// The workspace-level checksum file a `go.work` grouping shares.
 const WORK_SUM_FILE: &str = "go.work.sum";
 
+/// Lint settings `golangci-lint` reads from a workspace root or any directory
+/// above it.
+const LINT_SETTINGS: [&str; 4] = [
+    ".golangci.yml",
+    ".golangci.yaml",
+    ".golangci.toml",
+    ".golangci.json",
+];
+
 /// Stamp the workspace-wide blast-radius globs so a checksum change invalidates
 /// every member of the workspace. A `go.work` grouping (`is_work`) keys off the
 /// workspace-root `go.work` manifest and its `go.work.sum`; a lone module keys
-/// off its own `go.sum`.
+/// off its own `go.sum`. Those files and the inherited lint settings are also
+/// cache inputs.
 pub(crate) fn annotate_workspace(
     workspace: &mut Workspace,
     workspace_root: &RepoPath,
     is_work: bool,
-) {
+) -> AppResult<()> {
     let files: &[&str] = if is_work {
         &[WORK_FILE, WORK_SUM_FILE]
     } else {
@@ -41,6 +54,24 @@ pub(crate) fn annotate_workspace(
         .iter()
         .map(|file| root_relative(workspace_root, file))
         .collect();
+
+    let mut inputs: Vec<String> = workspace.blast_radius.clone();
+    for dir in workspace_root.as_path().ancestors() {
+        inputs.extend(LINT_SETTINGS.iter().map(|file| {
+            if dir.as_os_str().is_empty() || dir == Path::new(".") {
+                (*file).to_string()
+            } else {
+                format!("{}/{file}", dir.display())
+            }
+        }));
+    }
+    inputs.sort();
+    inputs.dedup();
+    workspace.cache_inputs = inputs
+        .into_iter()
+        .map(RepoPath::new)
+        .collect::<AppResult<_>>()?;
+    Ok(())
 }
 
 /// A workspace-root-relative glob for `file` (bare at the repo root).
@@ -66,7 +97,7 @@ mod tests {
             RepoPath::new(".").unwrap(),
             ToolchainTag::new("go"),
         );
-        annotate_workspace(&mut ws, &RepoPath::new(".").unwrap(), false);
+        annotate_workspace(&mut ws, &RepoPath::new(".").unwrap(), false).unwrap();
         assert_eq!(ws.blast_radius, vec!["go.sum".to_string()]);
     }
 
@@ -77,7 +108,7 @@ mod tests {
             RepoPath::new(".").unwrap(),
             ToolchainTag::new("go"),
         );
-        annotate_workspace(&mut ws, &RepoPath::new(".").unwrap(), true);
+        annotate_workspace(&mut ws, &RepoPath::new(".").unwrap(), true).unwrap();
         assert_eq!(
             ws.blast_radius,
             vec!["go.work".to_string(), "go.work.sum".to_string()]
@@ -91,7 +122,14 @@ mod tests {
             RepoPath::new("svc").unwrap(),
             ToolchainTag::new("go"),
         );
-        annotate_workspace(&mut ws, &RepoPath::new("svc").unwrap(), false);
+        annotate_workspace(&mut ws, &RepoPath::new("svc").unwrap(), false).unwrap();
         assert_eq!(ws.blast_radius, vec!["svc/go.sum".to_string()]);
+        for input in ["svc/go.sum", "svc/.golangci.yml", ".golangci.yaml"] {
+            assert!(
+                ws.cache_inputs.contains(&RepoPath::new(input).unwrap()),
+                "{input}: {:?}",
+                ws.cache_inputs
+            );
+        }
     }
 }

@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use rskit_errors::{AppError, AppResult, ErrorCode};
 use rskit_fs::sync_io::tree::{IgnoreWalkOptions, WalkControl, walk_tree_ignoring};
 use rskit_fs::{safe_join, sync_io::file};
+use rskit_git::{EntryKind, Repository, TreeReader};
 use rskit_util::hash::ContentHasher;
 use toven_model::{AbsPath, Module, RepoPath};
 use toven_ports::SourceDigest;
@@ -90,7 +91,16 @@ impl FsSourceDigest {
     fn hash_tree(root: &Path, excluded: &[RepoPath]) -> AppResult<String> {
         // Collect files relative to the root, sorted for a stable identity independent
         // of directory-iteration order.
-        let files = collect_files(root, HASH_WALK, excluded)?;
+        let mut files = collect_files(root, HASH_WALK, excluded)?;
+        // A committed file is source even when an ignore rule matches it.
+        for relative in committed_files(root)? {
+            let absolute = root.join(&relative);
+            if !is_excluded(&relative, excluded)
+                && std::fs::symlink_metadata(&absolute).is_ok_and(|meta| meta.is_file())
+            {
+                files.insert(relative, absolute);
+            }
+        }
 
         let mut hasher = ContentHasher::new();
         for (relative, absolute) in &files {
@@ -225,6 +235,59 @@ fn empty_digest() -> String {
     ContentHasher::new().finalize_hex()
 }
 
+/// The files committed at `HEAD` under `root`, relative to it; none when
+/// `root` is not in a Git work tree or `HEAD` does not contain it.
+fn committed_files(root: &Path) -> AppResult<Vec<PathBuf>> {
+    let Ok(repo) = rskit_git::discover(root) else {
+        return Ok(Vec::new());
+    };
+    let work_tree = rskit_fs::path::canonicalize(repo.root())?;
+    let Ok(prefix) = rskit_fs::path::canonicalize(root)?
+        .strip_prefix(&work_tree)
+        .map(Path::to_path_buf)
+    else {
+        return Ok(Vec::new());
+    };
+    let prefix = prefix.to_str().ok_or_else(|| {
+        AppError::invalid_input("path", format!("non-UTF-8 path '{}'", prefix.display()))
+    })?;
+    if repo.resolve_ref(&format!("HEAD:{prefix}")).is_err() {
+        return Ok(Vec::new());
+    }
+
+    let mut files = Vec::new();
+    let mut pending = vec![PathBuf::new()];
+    while let Some(dir) = pending.pop() {
+        let tree_path = Path::new(prefix).join(&dir);
+        let tree_path = tree_path.to_string_lossy();
+        for entry in repo.list_entries("HEAD", tree_path.trim_end_matches('/'))? {
+            let path = dir.join(&entry.name);
+            match entry.kind {
+                EntryKind::Tree => pending.push(path),
+                EntryKind::Blob => files.push(path),
+                // Submodules are their own work trees.
+                _ => {}
+            }
+            if files.len() > MAX_FILES {
+                return Err(AppError::new(
+                    ErrorCode::Internal,
+                    format!(
+                        "source tree under '{}' exceeds {MAX_FILES} files",
+                        root.display()
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(files)
+}
+
+fn is_excluded(relative: &Path, excluded: &[RepoPath]) -> bool {
+    excluded
+        .iter()
+        .any(|subtree| relative.starts_with(subtree.as_path()))
+}
+
 /// Collect every source file under `root` (ignoring `.git` and gitignored build
 /// output), keyed by its path relative to `root`.
 ///
@@ -239,10 +302,7 @@ fn collect_files(
 ) -> AppResult<BTreeMap<PathBuf, PathBuf>> {
     let mut files = BTreeMap::new();
     walk_tree_ignoring(root, walk, |entry| {
-        if excluded
-            .iter()
-            .any(|subtree| entry.relative_path.starts_with(subtree.as_path()))
-        {
+        if is_excluded(&entry.relative_path, excluded) {
             return Ok(WalkControl::Continue);
         }
         if files.len() >= MAX_FILES {
@@ -262,6 +322,8 @@ fn collect_files(
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use toven_model::{AbsPath, EcosystemId, Module, ModuleRef, RepoPath};
     use toven_testkit::TestWorkspace;
 
@@ -286,6 +348,31 @@ mod tests {
         workspace.write_file("core/lib.rs", b"fn b() {}").unwrap();
         let after = digest.module(&module("core")).unwrap();
         assert_ne!(before, after);
+    }
+
+    #[test]
+    fn a_committed_file_matching_an_ignore_rule_changes_the_digest() {
+        let workspace = TestWorkspace::new("source-digest-tracked-ignored");
+        let scenario = toven_testkit::git::GitScenario::init(workspace.path()).unwrap();
+        scenario
+            .commit_file("core/build/gen.rs", "fn a() {}", "generated")
+            .unwrap();
+        scenario
+            .commit_file(".gitignore", "build/\n", "ignore build output")
+            .unwrap();
+        let root = AbsPath::new(workspace.path()).unwrap();
+        let digest = FsSourceDigest::new(&root);
+        let before = (
+            digest.module(&module("core")).unwrap(),
+            digest.path(Path::new("core/build")).unwrap(),
+        );
+
+        workspace
+            .write_file("core/build/gen.rs", b"fn b() {}")
+            .unwrap();
+
+        assert_ne!(digest.module(&module("core")).unwrap(), before.0);
+        assert_ne!(digest.path(Path::new("core/build")).unwrap(), before.1);
     }
 
     #[test]

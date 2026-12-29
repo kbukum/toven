@@ -76,14 +76,17 @@ Human confirmation is written to stderr. A missing cache directory counts as alr
 
 A unit re-runs when any of these inputs change:
 
-- module source
+- module source, including committed files that an ignore rule matches
 - dependency results
+- workspace files outside the modules: Cargo workspace manifests, toolchain, Cargo config, clippy, and rustfmt settings; `go.work`, checksums, and `golangci-lint` settings; JavaScript manifests, lockfiles, `tsconfig`, ESLint, Prettier, and Biome settings
 - task argv or scheduling configuration
 - declared `shared_inputs`
 - adapter toolchain identity
 - passthrough arguments when `cache_args = true`
 
 Persistent tasks, tasks with `cacheable = false`, and units whose mutable dependencies are not fully represented in the discovered source graph are never cached. Discovery metadata must advertise complete inputs; missing metadata is not trusted. This restriction propagates to consumers and batched units; `--refresh` cannot override it.
+
+A run that also plans a formatter or fixer (a `format` task or a task named `fix`, `*-fix`, or `*:fix` with `cacheable = false`) does not cache other units over the modules it may rewrite. Other tasks that generate sources are not detected; run them on their own.
 
 Go discovery checks local replacements in both `go.mod` and a root `go.work`. A replacement that points at the same package's discovered module is covered by that module's own hash. Any other local replacement, such as a sibling checkout (`replace example.com/kit => ../../kit`), becomes an external root of the module: its tree is hashed into the module's cache key, and the module always counts as changed for `--base` selection because version control cannot see it. A cache hit keeps that rerun cheap. A missing external directory is an error, not a silent miss. A replacement that points at the project root or one of its parents, other than a module discovered there, is a discovery error, since hashing it would fold the whole project into every key.
 A directory with its own `go.mod` is not part of the enclosing Go module, so its files stay out of the parent's source hash. Editing a nested module re-keys that module and its consumers, not the parent.

@@ -57,10 +57,17 @@ pub struct Workspace {
     /// per-module source patterns to drive change detection.
     #[serde(default)]
     pub blast_radius: Vec<String>,
+    /// Repo-relative files outside the module roots that change how every
+    /// member of the workspace builds, such as the workspace manifest or a
+    /// toolchain file. Their content enters each member's cache key; a listed
+    /// file that does not exist is keyed as absent, so creating it re-keys.
+    #[serde(default)]
+    pub cache_inputs: Vec<RepoPath>,
 }
 
 impl Workspace {
-    /// Construct a workspace with an empty blast radius.
+    /// Construct a workspace with an empty blast radius and no extra cache
+    /// inputs.
     #[must_use]
     pub const fn new(id: WorkspaceId, root: RepoPath, toolchain: ToolchainTag) -> Self {
         Self {
@@ -68,6 +75,7 @@ impl Workspace {
             root,
             toolchain,
             blast_radius: Vec::new(),
+            cache_inputs: Vec::new(),
         }
     }
 }

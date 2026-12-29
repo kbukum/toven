@@ -15,24 +15,51 @@ use std::path::Path;
 
 use rskit_errors::{AppError, AppResult};
 use rskit_util::hash::ContentHasher;
-use toven_model::{Graph, ModuleKey};
+use toven_model::{Graph, ModuleKey, RepoPath, Workspace, WorkspaceId};
 use toven_ports::SourceDigest;
 
 /// Content identities for every module source tree, keyed by module ref.
 pub(in crate::plan) type SourceHashes = BTreeMap<ModuleKey, String>;
 
 /// Hash the source tree of each module in `modules` (which should be only those
-/// participating in some unit key) for reuse across unit keys.
+/// participating in some unit key) for reuse across unit keys, folding in the
+/// module's workspace-wide cache inputs.
 ///
 /// # Errors
 /// Propagates a [`SourceDigest`] read failure.
 pub(in crate::plan) fn source_hashes(
     modules: &[toven_model::Module],
+    workspaces: &[Workspace],
     digest: &dyn SourceDigest,
 ) -> AppResult<SourceHashes> {
+    let mut shared: BTreeMap<&WorkspaceId, Vec<(&RepoPath, String)>> = BTreeMap::new();
     let mut hashes = SourceHashes::new();
     for module in modules {
-        hashes.insert(module.key(), digest.module(module)?);
+        let tree = digest.module(module)?;
+        let Some(workspace) = module
+            .workspace
+            .as_ref()
+            .and_then(|id| workspaces.iter().find(|workspace| &workspace.id == id))
+            .filter(|workspace| !workspace.cache_inputs.is_empty())
+        else {
+            hashes.insert(module.key(), tree);
+            continue;
+        };
+        if !shared.contains_key(&workspace.id) {
+            let inputs = workspace
+                .cache_inputs
+                .iter()
+                .map(|input| Ok((input, digest.path(input.as_path())?)))
+                .collect::<AppResult<Vec<_>>>()?;
+            shared.insert(&workspace.id, inputs);
+        }
+        let mut keyed = ContentHasher::new();
+        keyed.update_framed(b"tree", tree.as_bytes());
+        for (input, hash) in shared.get(&workspace.id).into_iter().flatten() {
+            keyed.update_framed(b"input", input.as_path().to_string_lossy().as_bytes());
+            keyed.update_framed(b"input-hash", hash.as_bytes());
+        }
+        hashes.insert(module.key(), keyed.finalize_hex());
     }
     Ok(hashes)
 }
