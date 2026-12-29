@@ -14,10 +14,12 @@ use std::time::{Duration, SystemTime};
 
 use rskit_errors::{AppError, AppResult, ErrorCode};
 use rskit_version::semver::Version;
+use tokio_util::sync::CancellationToken;
 use toven_model::Module;
 use toven_ports::{Artifact, PublishOutcome, ReleaseAdapter, ReleaseCredentials, Visibility};
 
 use crate::ReleaseStats;
+use crate::execution::apply::ensure_running;
 
 /// Hard cap on a single rate-limit wait, regardless of the registry's hint, so
 /// a pathological `Retry-After` cannot stall the publish loop indefinitely. Set
@@ -25,6 +27,9 @@ use crate::ReleaseStats;
 /// refill window) so an honest deadline is waited out in full and only an absurd
 /// hint (hours/days) is clamped.
 const MAX_RATE_LIMIT_WAIT: Duration = Duration::from_mins(15);
+
+/// How often a rate-limit wait checks for an interrupt.
+const CANCEL_POLL: Duration = Duration::from_millis(200);
 
 /// One resolved unit of publish work, already ordered for deterministic
 /// publish.
@@ -51,15 +56,18 @@ pub(crate) struct PublishItem<'a> {
 /// Idempotency: an item whose `version` the registry already reports is skipped
 /// without a publish attempt. `AlreadyPublished` from a live attempt (a resume
 /// race) is also treated as a resume-safe skip. `RateLimited` is retried within
-/// `retry_budget`; an exhausted budget surfaces as a typed error.
+/// `retry_budget`; an exhausted budget surfaces as a typed error. Once `cancel`
+/// fires no further attempt starts, including out of a rate-limit wait.
 #[allow(clippy::redundant_pub_crate)]
 pub(crate) fn run(
     items: &[PublishItem<'_>],
     retry_budget: usize,
+    cancel: &CancellationToken,
     stats: &mut ReleaseStats,
 ) -> AppResult<()> {
     for item in items {
-        publish_one(item, retry_budget, stats)?;
+        ensure_running(cancel)?;
+        publish_one(item, retry_budget, cancel, stats)?;
     }
     Ok(())
 }
@@ -67,6 +75,7 @@ pub(crate) fn run(
 fn publish_one(
     item: &PublishItem<'_>,
     retry_budget: usize,
+    cancel: &CancellationToken,
     stats: &mut ReleaseStats,
 ) -> AppResult<()> {
     // Idempotency pre-skip: never re-publish a version the registry already has.
@@ -105,22 +114,30 @@ fn publish_one(
                 }
                 waits += 1;
                 stats.rate_limited_waits += 1;
-                wait_until(retry_after);
+                wait_until(retry_after, cancel)?;
             }
         }
     }
 }
 
-/// Sleep until `retry_after`, bounded by [`MAX_RATE_LIMIT_WAIT`]. A `None` hint
-/// retries immediately (the engine's budget alone bounds the loop), which also
-/// keeps scripted tests free of real waits.
-fn wait_until(retry_after: Option<SystemTime>) {
+/// Sleep until `retry_after`, bounded by [`MAX_RATE_LIMIT_WAIT`] and cut short
+/// by `cancel`. A `None` hint retries immediately (the engine's budget alone
+/// bounds the loop), which also keeps scripted tests free of real waits.
+fn wait_until(retry_after: Option<SystemTime>, cancel: &CancellationToken) -> AppResult<()> {
     let Some(at) = retry_after else {
-        return;
+        return Ok(());
     };
-    if let Ok(remaining) = at.duration_since(SystemTime::now()) {
-        sleep(remaining.min(MAX_RATE_LIMIT_WAIT));
+    let Ok(remaining) = at.duration_since(SystemTime::now()) else {
+        return Ok(());
+    };
+    let mut remaining = remaining.min(MAX_RATE_LIMIT_WAIT);
+    while !remaining.is_zero() {
+        ensure_running(cancel)?;
+        let step = remaining.min(CANCEL_POLL);
+        sleep(step);
+        remaining -= step;
     }
+    ensure_running(cancel)
 }
 
 fn rate_limit_exhausted(item: &PublishItem<'_>, waits: usize) -> AppError {

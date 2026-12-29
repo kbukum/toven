@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use rskit_errors::{AppError, AppResult, ErrorCode};
+use tokio_util::sync::CancellationToken;
 use toven_model::Entrypoint;
 
 use crate::PushPolicy;
@@ -9,7 +10,7 @@ use crate::PushPolicy;
 const DEFAULT_RETRY_BUDGET: usize = 5;
 
 /// Runtime options for the release APPLY transaction.
-#[derive(Debug, Clone, Eq, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct ReleaseApplyOptions {
     /// Suppress every config-permitted member push after tagging.
     pub no_push: bool,
@@ -19,6 +20,27 @@ pub struct ReleaseApplyOptions {
     pub publish: bool,
     /// Maximum rate-limit retries per module in the publish loop.
     pub retry_budget: usize,
+    /// Cancelled when the operator interrupts the run; APPLY then starts no
+    /// further step.
+    pub cancel: CancellationToken,
+}
+
+impl ReleaseApplyOptions {
+    /// Fail when the operator has interrupted the run.
+    ///
+    /// # Errors
+    /// A [`ErrorCode::Cancelled`] error once [`cancel`](Self::cancel) fired.
+    pub(crate) fn ensure_running(&self) -> AppResult<()> {
+        ensure_running(&self.cancel)
+    }
+}
+
+/// Fail when `cancel` has fired.
+pub(crate) fn ensure_running(cancel: &CancellationToken) -> AppResult<()> {
+    if cancel.is_cancelled() {
+        return Err(AppError::new(ErrorCode::Cancelled, "release interrupted"));
+    }
+    Ok(())
 }
 
 impl Default for ReleaseApplyOptions {
@@ -27,6 +49,7 @@ impl Default for ReleaseApplyOptions {
             no_push: true,
             publish: true,
             retry_budget: DEFAULT_RETRY_BUDGET,
+            cancel: CancellationToken::new(),
         }
     }
 }

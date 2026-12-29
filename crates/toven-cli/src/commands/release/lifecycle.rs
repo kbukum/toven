@@ -1,7 +1,7 @@
 //! The version lifecycle actions: `plan`, `bump`, `tag`, `publish` and the
 //! `publish --dry-run` rehearsal.
 
-use rskit_cli::{ExitCode, OutputKV, OutputTable};
+use rskit_cli::{ErrorRenderer, ExitCode, OutputKV, OutputTable};
 use rskit_errors::{AppError, AppResult};
 use rskit_util::time::Clock;
 use serde::Serialize;
@@ -23,6 +23,7 @@ use crate::flags::{Cli, ColorWhen, OutputKind, ReleaseAction};
 use crate::host::{Project, Report, resolve_output};
 
 use super::dispatch::{build_overrides, release_request};
+use super::interrupts::Interrupts;
 use super::summary::{
     bump_outcome, plan_outcome, plan_summary_line, print_release_header, print_release_summary,
     publication_label, release_exit, run_outcome, run_summary_line,
@@ -233,9 +234,11 @@ pub(super) fn run(
     let sink: &mut dyn Reporter = reporter.as_mut();
 
     let overrides = build_overrides(cli)?;
+    let interrupts = Interrupts::install(supervisor)?;
     let options = ReleaseApplyOptions {
         no_push: cli.no_push,
         publish: matches!(action, ReleaseAction::Publish),
+        cancel: interrupts.token(),
         ..ReleaseApplyOptions::default()
     };
     let hooks =
@@ -244,8 +247,9 @@ pub(super) fn run(
         ReleaseAction::Publish => VerbId::Publish,
         _ => VerbId::Tag,
     };
-    let runner: Arc<dyn ToolRunner> = Arc::new(ProcessToolRunner::new());
-    let stats = release_run(
+    let runner: Arc<dyn ToolRunner> =
+        Arc::new(ProcessToolRunner::new().with_supervisor(Arc::clone(supervisor)));
+    let stats = match release_run(
         &request,
         &project.document,
         providers,
@@ -257,7 +261,14 @@ pub(super) fn run(
         verb,
         &options,
         &runner,
-    )?;
+    ) {
+        Ok(stats) => stats,
+        Err(error) if options.cancel.is_cancelled() => {
+            eprintln!("{}", ErrorRenderer::default().render(&error).0);
+            return Ok(ExitCode::Cancelled);
+        }
+        Err(error) => return Err(error),
+    };
     print_release_summary(
         &run_summary_line(action_token, stats.planned_modules),
         output,
@@ -345,6 +356,9 @@ pub(super) fn bump(
     let mut reporter = report.reporter();
     let sink: &mut dyn Reporter = reporter.as_mut();
     let output = resolve_output(cli.execution.output, &project.document);
+    // Held for the whole bump so a stop signal reaps the tools and the bump
+    // restores the tree instead of dying mid-write.
+    let _interrupts = Interrupts::install(supervisor)?;
     crate::commands::hook::run_with_lifecycle(&lifecycle, &hook_runner, || {
         stream_bump(
             &request,

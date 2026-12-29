@@ -415,7 +415,9 @@ A published tag, registry version, hosted Release, and same-named asset are immu
 
 ## Recovery
 
-A publish has one hard rollback boundary. Manifest mutation, packaging, and the attempted release commit are reversible. A failure before the commit restores the worktree and creates no commit or tag.
+A publish has one hard rollback boundary. Manifest mutation, packaging, and the attempted release commit are reversible. A failure before the commit restores the worktree and creates no commit or tag. In a multi-repository release, members not committed yet are restored too.
+
+Ctrl+C (or `SIGTERM`) stops the running tool, starts no further step, restores uncommitted mutations, and exits with code 130. A second signal exits immediately without cleanup.
 
 The release commit, each module tag, the branch and tag push, registry publication, and hosted Release become externally visible in that order. Once visible, they are immutable. Recovery never rewinds past the commit boundary; it resumes forward.
 

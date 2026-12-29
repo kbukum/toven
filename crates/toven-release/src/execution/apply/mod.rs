@@ -23,7 +23,7 @@ pub(crate) use guards::{
 };
 pub use options::ReleaseApplyOptions;
 #[allow(clippy::redundant_pub_crate)]
-pub(crate) use options::{RepoReleaseSettings, reconcile_repo_settings};
+pub(crate) use options::{RepoReleaseSettings, ensure_running, reconcile_repo_settings};
 #[allow(clippy::redundant_pub_crate)]
 pub(crate) use preflight::{
     TagPreflight, preflight_tag_signers, preflight_tags, preflight_targets, verify_maintainer_tags,

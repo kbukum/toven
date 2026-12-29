@@ -591,6 +591,87 @@ fn release_apply_commits_per_member_and_publishes_in_federated_order() {
 }
 
 #[test]
+fn a_failed_member_commit_restores_the_members_not_yet_committed() {
+    let plan = ReleasePlan::new(
+        BumpPolicy::SemverCascade,
+        vec![
+            entry("core", "shared", Version::new(0, 1, 1), 0),
+            entry("gateway", "api", Version::new(0, 1, 1), 1),
+        ],
+    );
+    let modules = vec![module("core", "shared"), module("gateway", "api")];
+    let target = FakeReleaseTarget::new();
+    let core_reader = FakeVcsReader::new();
+    let gateway_reader = FakeVcsReader::new();
+    let core_writer = FakeVcsWriter::new().with_commit_failure("hook rejected");
+    let gateway_writer = FakeVcsWriter::new();
+    let repos = MemberReleaseRepos::new(vec![
+        MemberReleaseRepo::new(
+            Some(member("core")),
+            std::path::PathBuf::from("/repos/core"),
+            &core_reader,
+            &core_writer,
+        ),
+        MemberReleaseRepo::new(
+            Some(member("gateway")),
+            std::path::PathBuf::from("/repos/gateway"),
+            &gateway_reader,
+            &gateway_writer,
+        ),
+    ]);
+
+    release_apply_by_member(
+        &plan,
+        &modules,
+        &targets(&target),
+        &repos,
+        &mut RecordingReporter::new(),
+        &ReleaseApplyOptions::default(),
+    )
+    .expect_err("the core commit fails");
+
+    assert_eq!(gateway_writer.writes(), vec![VcsWrite::RestoreWorktree]);
+}
+
+#[test]
+fn an_interrupted_release_writes_nothing() {
+    let plan = ReleasePlan::new(
+        BumpPolicy::SemverCascade,
+        vec![entry("core", "shared", Version::new(0, 1, 1), 0)],
+    );
+    let modules = vec![module("core", "shared")];
+    let target = FakeReleaseTarget::new();
+    let core_reader = FakeVcsReader::new();
+    let core_writer = FakeVcsWriter::new();
+    let repos = MemberReleaseRepos::new(vec![MemberReleaseRepo::new(
+        Some(member("core")),
+        std::path::PathBuf::from("/repos/core"),
+        &core_reader,
+        &core_writer,
+    )]);
+    let options = ReleaseApplyOptions::default();
+    options.cancel.cancel();
+
+    let error = release_apply_by_member(
+        &plan,
+        &modules,
+        &targets(&target),
+        &repos,
+        &mut RecordingReporter::new(),
+        &options,
+    )
+    .expect_err("an interrupted release stops");
+
+    assert_eq!(error.code(), rskit_errors::ErrorCode::Cancelled);
+    assert!(
+        core_writer.writes().is_empty(),
+        "{:?}",
+        core_writer.writes()
+    );
+    assert!(target.calls().is_empty(), "{:?}", target.calls());
+}
+
+#[test]
 fn member_prepare_failure_restores_only_that_member() {
     let plan = ReleasePlan::new(
         BumpPolicy::SemverCascade,
