@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      { "type": "command", "bash": "python3 \"$COPILOT_HOOK_DIR/guard.py\"", "matcher": "bash" }
+    ]
+  }
+}
