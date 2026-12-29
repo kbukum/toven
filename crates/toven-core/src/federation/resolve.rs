@@ -162,15 +162,41 @@ pub fn resolve_adapters(
     Ok(resolution)
 }
 
-/// The conventional driver binary name for an ecosystem id (`toven-<id>`).
+/// A driver Toven ships: the Cargo package that builds it and the binary it
+/// installs.
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub(super) struct ShippedDriver {
+    pub(super) package: &'static str,
+    pub(super) binary: &'static str,
+}
+
+/// The driver Toven ships for `id`, if any. `command` is linked into the
+/// umbrella binary only and `python` has no adapter yet.
+pub(super) fn shipped_driver(id: &EcosystemId) -> Option<ShippedDriver> {
+    let (package, binary) = match id.as_str() {
+        "rust" => ("toven-rs", "toven-rs"),
+        "go" => ("toven-go-app", "toven-go"),
+        "js" => ("toven-js-app", "toven-js"),
+        _ => return None,
+    };
+    Some(ShippedDriver { package, binary })
+}
+
+/// The driver binary name looked up on `PATH` for an ecosystem id: the shipped
+/// driver's binary, else the `toven-<id>` convention.
 pub fn driver_binary_name(id: &EcosystemId) -> String {
-    format!("toven-{id}")
+    shipped_driver(id).map_or_else(|| format!("toven-{id}"), |driver| driver.binary.to_string())
 }
 
 /// The actionable warn-and-skip hint for an absent driver.
 fn absent_hint(id: &EcosystemId) -> String {
+    let next_step = if shipped_driver(id).is_some() {
+        format!("run `toven driver install {id}`")
+    } else {
+        format!("put a `toven-{id}` driver on PATH or pin one in [toven.drivers]")
+    };
     format!(
-        "ecosystem '{id}' is declared but no adapter is linked and no driver is installed; skipping (run `toven driver install {id}`)"
+        "ecosystem '{id}' is declared but no adapter is linked and no driver is installed; skipping ({next_step})"
     )
 }
 

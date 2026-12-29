@@ -21,6 +21,8 @@ All notable changes to Toven are documented here. The format is based on [Keep a
 
 ### Security
 
+- `toven driver install`, `federation sync`, and `--auto-install` no longer run `cargo install toven-<id>` from crates.io, where those names are unclaimed. They build the `rust`, `go`, or `js` driver from the official repository's `v<version>` tag, from your home directory so repository toolchain files do not apply. **Breaking:** other ecosystem ids are rejected, a `version` pin must be an exact semantic version, and the Rust driver is looked up on `PATH` as `toven-rs` (not `toven-rust`).
+
 ## [0.1.0-alpha.17] - 2026-10-23
 
 ### Fixed

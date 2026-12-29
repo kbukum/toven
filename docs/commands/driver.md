@@ -31,7 +31,7 @@ States are `linked (in this binary)`, `driver on PATH <path>`, `pinned driver <p
 toven driver install <id>
 ```
 
-This installs the out-of-process driver for ecosystem `<id>`, such as `go`. When `[toven.drivers]` pins a version for that ecosystem, Toven installs that version. An invalid ecosystem id is a usage error, and a failed install surfaces as a typed error.
+This builds the out-of-process driver for `rust`, `go`, or `js` with `cargo install --git https://github.com/kbukum/toven --tag v<version>`, run from your home directory. Toven publishes nothing to crates.io, so a crate there named `toven-<id>` is never used. `<version>` is the `[toven.drivers]` pin when set, otherwise the running Toven release. An ecosystem without a shipped driver, a version that is not an exact semantic version, and a failed build are typed errors.
 
 ## Auto-install referenced drivers
 
