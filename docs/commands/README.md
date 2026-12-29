@@ -17,7 +17,7 @@ Toven has a fixed set of **reserved commands**. Any other token is treated as a 
 ## Built-in commands
 
 | Command | What it does | Docs |
-|---|---|---|
+| --- | --- | --- |
 | `run` | Run a task by name when the task name would otherwise shadow a reserved command | [`run`](run.md) |
 | `plan` | Preview what a task would run | [`inspect`](inspect.md) |
 | `release` | Plan, inspect, and publish releases | [`release`](release.md) |
@@ -73,7 +73,7 @@ See [task argument parsing](run.md#pass-task-arguments).
 ## Output streams
 
 | Stream | Content |
-|---|---|
+| --- | --- |
 | stdout | Read-only tables, generated projections, and `--output jsonl` records |
 | stderr | Human progress, child-process output, warnings, summaries, and final errors |
 
@@ -87,7 +87,7 @@ JSONL mode reserves stdout for one JSON object per line. Human framing stays on 
 ## Common options
 
 | Option | Effect |
-|---|---|
+| --- | --- |
 | `--config <PATH>` | Load a specific `toven.toml` |
 | `--output human\|jsonl` | Select human tables or machine-readable JSONL |
 | `--color auto\|always\|never` | Control human status color |
@@ -101,7 +101,7 @@ JSONL mode reserves stdout for one JSON object per line. Human framing stays on 
 Automation can branch on exit codes without parsing text. Clap usage errors, such as unknown flags or bad subcommands, exit 2.
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | Success |
 | 1 | Unclassified failure, including a task or unit that ran and failed |
 | 2 | Usage error: invalid input, invalid format, or a missing required argument |

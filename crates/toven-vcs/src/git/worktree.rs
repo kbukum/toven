@@ -14,6 +14,8 @@ use rskit_errors::AppResult;
 use rskit_git::{CheckoutManager, Differ, EntryState, Repo, ResetMode, Resetter, StatusEntry};
 use toven_ports::{ChangeRecord, ChangeStatus};
 
+use super::environment::refuse_inherited_repository;
+
 /// Uncommitted working-tree changes (staged + unstaged + untracked),
 /// repo-relative.
 pub(super) fn worktree_status(repo: &Repo) -> AppResult<Vec<ChangeRecord>> {
@@ -42,6 +44,7 @@ fn record_from_status(entry: StatusEntry) -> ChangeRecord {
 /// Untracked files — and any first-time, not-yet-committed manifest — are
 /// intentionally left in place.
 pub(super) fn restore_worktree(repo: &Repo) -> AppResult<()> {
+    refuse_inherited_repository()?;
     repo.reset("HEAD", ResetMode::Mixed)?;
     // Read status *after* the reset: tracked-committed files now show as dirty and
     // get restored, while any first-time staged file is now untracked and is

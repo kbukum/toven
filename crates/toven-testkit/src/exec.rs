@@ -11,7 +11,9 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use rskit_errors::{AppError, AppResult};
-use rskit_process::{CapturedIo, OutputPolicy, ProcessConfig, ProcessIo, ProcessSpec};
+use rskit_process::{CapturedIo, EnvPolicy, OutputPolicy, ProcessConfig, ProcessIo, ProcessSpec};
+
+use crate::hermetic::scrubbed_env;
 
 /// Environment variable that pins the CLI's wall clock to a fixed epoch second.
 ///
@@ -42,8 +44,8 @@ pub struct Capture {
     pub code: Option<i32>,
 }
 
-/// Run `binary <args>` in `cwd` with `env` overlaid on the inherited
-/// environment, capturing both streams and the exit code. Stdin is closed.
+/// Run `binary <args>` in `cwd` with `env` overlaid on the
+/// [`scrubbed_env`], capturing both streams and the exit code. Stdin is closed.
 ///
 /// # Errors
 ///
@@ -58,10 +60,10 @@ pub fn capture(
     let mut spec = ProcessSpec::new(binary);
     spec.args = args.iter().map(OsString::from).collect();
     spec.dir = Some(cwd.to_path_buf());
-    spec.env = env
-        .iter()
-        .map(|(key, value)| (key.clone(), value.clone()))
-        .collect();
+    spec.env_policy = EnvPolicy::Empty;
+    let mut vars = scrubbed_env();
+    vars.extend(env.clone());
+    spec.env = vars.into_iter().collect();
 
     let io = CapturedIo::new()
         .with_output(OutputPolicy::captured().with_max_output_bytes(MAX_CAPTURE_BYTES));

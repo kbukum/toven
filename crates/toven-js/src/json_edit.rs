@@ -378,6 +378,8 @@ impl Parser<'_> {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::{Edit, apply, insert_member_after, parse};
 
     #[test]
@@ -477,5 +479,29 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error.code(), rskit_errors::ErrorCode::Internal);
+    }
+
+    proptest! {
+        #[test]
+        fn parsing_arbitrary_text_never_panics(
+            text in any::<String>(),
+            jsonish in r#"[\{\}\[\]":,\\ 0-9a-fnrtul.+\-]{0,48}"#,
+        ) {
+            let _ = parse(&text);
+            let _ = parse(&jsonish);
+        }
+
+        #[test]
+        fn a_written_string_reads_back_unchanged(value in any::<String>()) {
+            let document = r#"{"a": "", "b": 1}"#;
+            let span = parse(document).unwrap().get("a").unwrap().value.as_str().unwrap().1;
+
+            let edited = apply(document, vec![Edit::string(span, &value)]).unwrap();
+
+            let tree = parse(&edited).unwrap();
+            prop_assert_eq!(tree.get("a").unwrap().value.as_str().unwrap().0, value);
+            let kept = r#", "b": 1}"#;
+            prop_assert!(edited.ends_with(kept), "{edited}");
+        }
     }
 }

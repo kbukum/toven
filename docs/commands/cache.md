@@ -13,7 +13,7 @@ toven cache clean
 ## Subcommands
 
 | Command | What it does |
-|---|---|
+| --- | --- |
 | `toven cache path` | Print the resolved local cache directory |
 | `toven cache stats` | Summarize the local cache directory |
 | `toven cache clean` | Remove the local cache directory |

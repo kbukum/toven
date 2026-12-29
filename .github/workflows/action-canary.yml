@@ -54,6 +54,7 @@ jobs:
           # Full history feeds the release-preview change detection and semver
           # cascade the previews walk.
           fetch-depth: 0
+          persist-credentials: false
 
       # Install via the local action and immediately run a discovery command
       # through it, proving argument forwarding and the pinned install together.

@@ -36,7 +36,7 @@ Planning, status, readiness, dependency graphs, and publication rehearsal do not
 ## Actions
 
 | Action | Result | Mutation |
-|---|---|---|
+| --- | --- | --- |
 | `plan` | Selected modules, publication policies, independent versions, tags, reasons, cascades, and order | None |
 | `status` | Publication policies, declared versions, matching tags, and reported published versions | None |
 | `readiness` | Fail-closed go/no-go checks | None |
@@ -92,7 +92,7 @@ release: 2 to release, 1 dependency floor, 1 up to date
 Each decision line reflects the module's decision:
 
 | Line | Meaning |
-|---|---|
+| --- | --- |
 | `checking X…` | In-flight progress: `X`'s decision I/O is running (advisory, not a verdict) |
 | `X → Y (level)` | Own-version bump from `X` to `Y` at the given level |
 | `initial release X` | First release, cutting the declared version `X` |
@@ -156,7 +156,7 @@ toven release readiness
 Recognized checks:
 
 | Check | Meaning |
-|---|---|
+| --- | --- |
 | `clean-tree` | Every member repository has no uncommitted changes |
 | `registry-idempotent` | No registry-published module declares a version lower than the highest version reported by its release target |
 
@@ -257,7 +257,7 @@ toven release publish --dry-run --pre rc --base origin/main
 ```
 
 | Option | Meaning |
-|---|---|
+| --- | --- |
 | `--patch[=<MODULE>]` | Force a patch bump. With `=<MODULE>`, that module (repeatable); with no value, every in-scope module, each advancing from its own baseline (repo-wide) |
 | `--minor[=<MODULE>]` | Force a minor bump. With `=<MODULE>`, that module (repeatable); with no value, every in-scope module, each advancing from its own baseline (repo-wide) |
 | `--major[=<MODULE>]` | Force a major bump. With `=<MODULE>`, that module (repeatable); with no value, every in-scope module, each advancing from its own baseline (repo-wide) |
@@ -301,7 +301,7 @@ A mutating `bump` requires `--yes`. It checks the allowed branch and a clean wor
 Mid-mutation, after every module's version is decided and its native version references are synced but before anything is staged, `bump` runs the configured `on_resolved` hooks (see [Release configuration](../config/release.md#bump-on-resolved-hooks)). Each such task is handed the authoritative post-bump version map and its file edits join the same staged set; a failing task aborts the bump and restores every mutated module, leaving nothing staged.
 
 | Option | Meaning |
-|---|---|
+| --- | --- |
 | `--dry-run` | Preview the version transitions and changelog roll without writing |
 
 Typed JSONL emits one record per bumped module. Each record carries `module`, `old_version`, `new_version`, rewritten `manifests`, whether the run `staged` the mutation, whether it was a `dry_run`, and rolled `changelogs`. Data goes to stdout and warnings go to stderr.

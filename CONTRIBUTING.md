@@ -12,14 +12,25 @@ Toven vendors rskit as a git submodule, so initialize submodules before building
 git submodule update --init --recursive
 ```
 
-Install the toolchain pinned in `rust-toolchain.toml`, then install the local tools the main gates use:
+Install the toolchain pinned in `rust-toolchain.toml`, Go and Node.js for the fixtures and hooks, then the local tools the gates use:
 
 ```bash
 cargo install cargo-nextest --locked
 cargo install ast-grep --locked
 cargo install cargo-deny --locked --version 0.19.0
+cargo install cargo-audit --locked --version 0.23.0
 cargo install cargo-llvm-cov --locked --version 0.8.5
+cargo install mdbook mdbook-mermaid --locked
+pipx install pre-commit==4.7.0
 ```
+
+Install the git hooks once per clone:
+
+```bash
+make hooks
+```
+
+Commits run the fast checks and a staged secret scan; pushes run the history scan, lint, structure, dependency audits, and tests.
 
 Run the main local gates:
 
@@ -28,7 +39,9 @@ make check
 make coverage
 ```
 
-`make doctor` checks that the tools are installed. `make check` is the canonical gate and `make coverage` enforces the coverage floor; the [gates section](docs/engineering.md#gates) says what each one checks. `make verify-release-platform` is the focused release go/no-go: it fails on an empty scenario filter or a scenario skipped for a missing tool.
+`make doctor` checks that the task-graph tools are installed. `make check` is the canonical gate and `make coverage` enforces the coverage floor; the [gates section](docs/engineering.md#gates) says what each one checks. `make verify-release-platform` is the focused release go/no-go: it fails on an empty scenario filter or a scenario skipped for a missing tool.
+
+`make mutants` runs mutation testing over the security-relevant modules (install `cargo-mutants` 27.1.0 first); CI runs it weekly.
 
 If you are working on packaging or release behavior, `toven release package --target <triple>` archives a built binary into its declared hosted-release asset without publishing it.
 
@@ -46,8 +59,6 @@ Use [`nektos/act`](https://github.com/nektos/act) for pull request workflow pari
 
 ```bash
 make act-ci
-make act-supply-chain
-make act-release-readiness
 ```
 
 CodeQL, artifact signing, and provenance attestations remain GitHub-hosted validation paths; the local substitutes are `make check`, `make coverage`, and the engine release verbs (`toven release plan | package | checksums | verify`).

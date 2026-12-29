@@ -10,13 +10,12 @@
 //! workspace added later is picked up without editing config.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rskit_errors::{AppError, AppResult, ErrorCode};
 use rskit_fs::safe_join;
 use rskit_fs::sync_io::dir;
-use rskit_git::IgnoreReader;
-use rskit_git::cli::GitCli;
+use rskit_git::{IgnoreReader, Repo, Repository};
 
 use crate::config::{Manifests, RustConfig};
 
@@ -158,24 +157,50 @@ fn manifest_exists(root: &Path, manifest: &str) -> AppResult<bool> {
     }
 }
 
-/// A Git ignore checker rooted at `project_root`, or `None` when the root is
-/// not inside a Git work tree (no ignore information is available, so nothing
-/// is filtered).
-fn ignore_checker(project_root: &Path) -> Option<GitCli> {
-    rskit_git::discover(project_root)
-        .ok()
-        .map(|_| GitCli::new(project_root.to_path_buf()))
+/// The Git ignore rules that apply under a project root.
+///
+/// Read through libgit2, so an inherited `GIT_DIR` cannot point them at another
+/// repository.
+struct IgnoreRules {
+    repo: Repo,
+    /// The project root relative to the work tree.
+    prefix: PathBuf,
+}
+
+/// The ignore rules for `project_root`, or `None` when the root is not inside a
+/// Git work tree (no ignore information is available, so nothing is filtered).
+fn ignore_checker(project_root: &Path) -> Option<IgnoreRules> {
+    let repo = rskit_git::discover(project_root).ok()?;
+    let work_tree = std::fs::canonicalize(repo.root()).ok()?;
+    let prefix = std::fs::canonicalize(project_root)
+        .ok()?
+        .strip_prefix(work_tree)
+        .ok()?
+        .to_path_buf();
+    Some(IgnoreRules { repo, prefix })
 }
 
 /// Whether `manifest` is ignored by Git. With no checker (not a Git repo) every
-/// path is included; a genuine check-ignore failure inside a repo propagates.
-fn is_git_ignored(checker: Option<&GitCli>, manifest: &str) -> AppResult<bool> {
-    checker.map_or(Ok(false), |git| git.is_ignored(manifest))
+/// path is included; a genuine ignore-rule failure inside a repo propagates.
+///
+/// Like `git check-ignore`, a committed file is never ignored.
+fn is_git_ignored(checker: Option<&IgnoreRules>, manifest: &str) -> AppResult<bool> {
+    let Some(rules) = checker else {
+        return Ok(false);
+    };
+    let path = rules.prefix.join(manifest);
+    let path = path.to_str().ok_or_else(|| {
+        AppError::invalid_input("path", format!("non-UTF-8 path '{}'", path.display()))
+    })?;
+    Ok(rules.repo.is_ignored(path)? && rules.repo.resolve_ref(&format!("HEAD:{path}")).is_err())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{existing_lockfiles, retain_included, sibling_lockfile, workspace_dir};
+    use super::{
+        discover_manifests, existing_lockfiles, retain_included, sibling_lockfile, workspace_dir,
+    };
+    use toven_testkit::git::GitScenario;
 
     #[test]
     fn workspace_dir_of_root_manifest_is_empty() {
@@ -220,5 +245,30 @@ mod tests {
         )
         .expect("lockfile probe");
         assert_eq!(locks, ["core/Cargo.lock"]);
+    }
+
+    #[test]
+    fn ignore_rules_come_from_the_project_repository() {
+        toven_testkit::hermetic::assert_ignores_inherited_repository(
+            "manifests::tests::ignore_rules_come_from_the_project_repository",
+            || {
+                let workspace = toven_testkit::TestWorkspace::new("rust-ignore-rules");
+                let scenario = GitScenario::init(workspace.path()).expect("git init");
+                scenario
+                    .commit_file("project/kept/Cargo.toml", "[workspace]\n", "tracked")
+                    .expect("commit");
+                scenario
+                    .write_file(".gitignore", "kept/\nignored/\n")
+                    .expect("gitignore");
+                scenario
+                    .write_file("project/ignored/Cargo.toml", "[workspace]\n")
+                    .expect("ignored manifest");
+
+                let manifests =
+                    discover_manifests(&workspace.path().join("project")).expect("discover");
+
+                assert_eq!(manifests, ["kept/Cargo.toml"]);
+            },
+        );
     }
 }

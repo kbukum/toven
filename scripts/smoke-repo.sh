@@ -17,6 +17,9 @@
 # The repo must carry its own `toven.toml`; the smoke never synthesizes config.
 # `task` defaults to `build`. PLAN only — no task command is executed.
 set -euo pipefail
+# A git hook exports variables that would redirect the tasks' git commands.
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -51,7 +54,7 @@ run() {
 
 modules_out="$(run modules)"
 printf '%s\n' "${modules_out}"
-printf '%s\n' "${modules_out}" | grep -q ':' \
+grep -q ':' <<<"${modules_out}" \
   || { echo "smoke-repo: modules listed no 'ecosystem:module' entries" >&2; exit 1; }
 
 run plan "${task}"

@@ -2,6 +2,28 @@ version: 2
 updates:
   # ── GitHub Actions ──────────────────────────────────────────────────────────
   - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+      - "/.github/actions/toven"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "09:00"
+      timezone: "Etc/UTC"
+    commit-message:
+      prefix: "ci"
+    labels:
+      - "dependencies"
+      - "ci"
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  # ── pre-commit hooks ────────────────────────────────────────────────────────
+  - package-ecosystem: "pre-commit"
     directory: "/"
     schedule:
       interval: "weekly"
@@ -13,10 +35,30 @@ updates:
     labels:
       - "dependencies"
       - "ci"
+    cooldown:
+      default-days: 7
     groups:
-      actions:
+      hooks:
         patterns:
           - "*"
+
+  # ── rskit submodule ─────────────────────────────────────────────────────────
+  # Each bump is its own reviewed pull request, never a side effect.
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "09:00"
+      timezone: "Etc/UTC"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    labels:
+      - "dependencies"
+      - "rust"
+    cooldown:
+      default-days: 7
 
   # ── Cargo (single workspace at the repo root) ───────────────────────────────
   # Toven is one Cargo workspace (members = ["crates/*"]) with a committed
@@ -38,7 +80,7 @@ updates:
       - "rust"
     open-pull-requests-limit: 10
     cooldown:
-      default-days: 3
+      default-days: 7
       semver-major-days: 14
       semver-minor-days: 7
     groups:

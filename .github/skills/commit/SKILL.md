@@ -22,7 +22,7 @@ git diff --cached           # the exact change going in
 
 Toven uses **Conventional Commits** (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`). A single compact subject line, imperative mood, describing the change **as it now stands**:
 
-```
+```text
 feat(engine): cache plan results by source digest
 fix(cli): stop expanding argv when a selector is unknown
 refactor(ports): move ToolchainProber double into testkit

@@ -84,7 +84,7 @@ The umbrella binary detects linked ecosystems:
 ## Options
 
 | Option | Effect |
-|---|---|
+| --- | --- |
 | `--root <PATH>` | Inspect another repository root; default `.` |
 | `--force <ID>` | Regenerate one ecosystem section |
 | `--non-interactive` | Use defaults without prompting |

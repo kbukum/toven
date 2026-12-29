@@ -5,7 +5,7 @@ Apply the [repository baseline](../copilot-instructions.md). Each skill is the c
 Skill names/descriptions are discovery context; bodies load on activation; references load only when their task applies. Do not preload the catalog or recursively follow links. Review directly by default; independent agents require the user's request. Routing to a skill is not delegation to another agent.
 
 | Skill | Use when |
-|---|---|
+| --- | --- |
 | [apply-plan](apply-plan/SKILL.md) | Implement an existing plan in dependency order, completing and validating each step. |
 | [apply-step](apply-step/SKILL.md) | Implement one plan step test-first, validate its acceptance criteria, and record progress. |
 | [commit](commit/SKILL.md) | Commit the authorized staged change with a concise Conventional Commit message; only when asked. |

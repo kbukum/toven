@@ -18,6 +18,7 @@ BASE_REF="${BASE_REF:-HEAD}"
 OUTPUT_DIR="${OUTPUT_DIR:-$ROOT/bench/out/rskit}"
 WARMUPS="${WARMUPS:-1}"
 ITERATIONS="${ITERATIONS:-3}"
+# shellcheck disable=SC2206 # The override is a space-separated list.
 RSKIT_BENCH_PACKAGES=(${RSKIT_BENCH_PACKAGES:-rskit-errors rskit-config})
 RSKIT_LEAF_SOURCE="${RSKIT_LEAF_SOURCE:-core/rskit-errors/src/lib.rs}"
 RSKIT_SHARED_SOURCE="${RSKIT_SHARED_SOURCE:-core/rskit-util/src/lib.rs}"

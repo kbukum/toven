@@ -31,7 +31,7 @@ make structure   # when files, modules, or subprocess code changed
 ## Pick the gate
 
 | Change | Run |
-|---|---|
+| --- | --- |
 | Prose-only Markdown | `make docs-build` for book pages, plus a link check. No Rust build. |
 | One or a few crates | The scoped checks above |
 | Public API, workspace `Cargo.toml`, shared types, or several layers | `make check` |

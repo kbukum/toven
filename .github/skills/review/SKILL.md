@@ -11,7 +11,7 @@ Judge the code and evidence, not the author's rationale. A plan or PR descriptio
 ## Modes
 
 | Mode | Use when | Procedure |
-|---|---|---|
+| --- | --- | --- |
 | Changes | Reviewing a diff, branch, commit range, or the worktree | [mode-changes.md](references/mode-changes.md) |
 | Project | Auditing a crate or the whole workspace, in priority order | [mode-project.md](references/mode-project.md) |
 | Review and fix | The user asked for fixes, not only findings | [mode-fix.md](references/mode-fix.md) |
@@ -23,7 +23,7 @@ Reviews are read-only unless fixes are authorized. Review directly; start an ind
 Pick lenses by trigger and run them in this order. Load only the files you need. Placement and reuse come first: a blocker there stops acceptance.
 
 | Lens | Trigger | File |
-|---|---|---|
+| --- | --- | --- |
 | Placement and layering | New code, imports, exports, Cargo wiring | [placement.md](references/placement.md) |
 | rskit reuse | A new helper, adapter, error type, or shared concern | [rskit-reuse.md](references/rskit-reuse.md) |
 | Security | Untrusted input, paths, subprocesses, secrets, crypto | [security.md](references/security.md) |
@@ -40,7 +40,7 @@ Prose-only changes need only the docs lens. Name every lens you skipped and why.
 ## Severity
 
 | Severity | Meaning | Gate |
-|---|---|---|
+| --- | --- | --- |
 | **blocker** | Wrong behavior, a broken contract, a security hole, or a hard-rule violation | Must be fixed before acceptance |
 | **should-fix** | A real, evidenced maintainability or consistency defect | Fix in this change unless the user defers it |
 | **nit** | Optional style or wording | Never blocks |

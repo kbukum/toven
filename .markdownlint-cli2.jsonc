@@ -1,0 +1,12 @@
+{
+  "config": {
+    // Prose is never hard-wrapped.
+    "MD013": false,
+    // CHANGELOG repeats "Added"/"Fixed" headings under different releases.
+    "MD024": { "siblings_only": true },
+    "MD060": { "style": "compact" },
+    // Skill and command files carry their title in front matter.
+    "MD041": { "front_matter_title": "^\\s*(name|description)\\s*:" }
+  },
+  "ignores": ["rskit/**", "**/target/**", "tmp/**", "crates/toven-testkit/fixtures/**"]
+}

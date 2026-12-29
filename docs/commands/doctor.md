@@ -109,7 +109,7 @@ toven doctor --ensure
 ```
 
 | Flag | Effect |
-|---|---|
+| --- | --- |
 | `--ensure` | Turn any missing tool into a typed, actionable error instead of a report-only non-zero exit |
 | `--profile NAME` | Also run checks tagged with that profile; repeat for several |
 | `--auto-install` (global) | Accepted as an equivalent to `--ensure`; `doctor` never installs per-task tools |

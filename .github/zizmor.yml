@@ -1,0 +1,5 @@
+rules:
+  # `$/` self-repository syntax is rejected by actionlint, and `action-canary.yml`
+  # deliberately runs the action from the release tag it checked out.
+  self-repository:
+    disable: true

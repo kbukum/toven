@@ -65,6 +65,9 @@ futures = "0.3"
 async-trait = "0.1"
 # Dev-only: custom test harness for the zero-code golden scenario suite.
 libtest-mimic = "0.8"
+# Dev-only: property tests for parsers of untrusted input. No fork or timeout
+# support (no subprocess harness); seeded from `.cargo/config.toml`.
+proptest = { version = "1.12", default-features = false, features = ["std", "bit-set"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

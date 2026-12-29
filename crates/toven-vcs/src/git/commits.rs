@@ -12,7 +12,7 @@
 use std::path::Path;
 
 use rskit_errors::AppResult;
-use rskit_git::{Inspector, LogOptions, LogReader, Repo};
+use rskit_git::{LogOptions, LogReader, Repo, Repository};
 use toven_ports::CommitSummary;
 
 /// Walk the commits reachable from `HEAD` but not from `since`, newest first,
@@ -37,7 +37,7 @@ pub(super) fn commits_since(
         ..LogOptions::default()
     };
     let baseline_oid = match since {
-        Some(reference) => Some(repo.rev_parse(reference)?.to_string()),
+        Some(reference) => Some(repo.resolve_ref(reference)?.to_string()),
         None => None,
     };
 

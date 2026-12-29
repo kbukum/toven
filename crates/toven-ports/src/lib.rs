@@ -113,7 +113,7 @@ pub use toolchain::ToolchainProber;
 pub use toven_model::{Backing, Composite, Unit};
 pub use vcs::{
     BaselineMode, BaselineSpec, ChangeRecord, ChangeStatus, CommitSummary, DiffEndpoint, DiffRange,
-    Oid, SignFormat, TagRef, TagSigner, VcsReader, VcsWriter,
+    Oid, REPOSITORY_ENV_VARS, SignFormat, TagRef, TagSigner, VcsReader, VcsWriter,
 };
 pub use watch::{ChangeBatch, ChangeBatchStream, WatchSource};
 pub use wizard::{

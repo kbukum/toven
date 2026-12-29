@@ -159,7 +159,54 @@ fn lcov_error(detail: &str) -> AppError {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::parse;
+
+    fn record() -> impl Strategy<Value = String> {
+        let tag = prop::sample::select(vec![
+            "SF:",
+            "DA:",
+            "FN:",
+            "FNDA:",
+            "BRDA:",
+            "FNF:",
+            "FNH:",
+            "BRF:",
+            "BRH:",
+            "",
+            "end_of_record",
+        ]);
+        (tag, "[0-9a-z, \\-]{0,16}").prop_map(|(tag, rest)| format!("{tag}{rest}"))
+    }
+
+    proptest! {
+        #[test]
+        fn parsing_arbitrary_tracefiles_never_panics(
+            text in any::<String>(),
+            records in prop::collection::vec(record(), 0..24),
+        ) {
+            let _ = parse(&text);
+            let _ = parse(&records.join("\n"));
+        }
+
+        #[test]
+        fn a_line_is_covered_when_any_record_hit_it(
+            records in prop::collection::vec((0_u32..16, 0_u32..3), 1..32),
+        ) {
+            let trace: String = std::iter::once("SF:src/lib.rs".to_string())
+                .chain(records.iter().map(|(line, hits)| format!("DA:{line},{hits}")))
+                .collect::<Vec<_>>()
+                .join("\n");
+
+            let profile = parse(&trace).expect("well-formed DA records");
+
+            for (line, covered) in &profile.files[0].lines {
+                let hit = records.iter().any(|(l, hits)| l == line && *hits > 0);
+                prop_assert_eq!(*covered, hit);
+            }
+        }
+    }
 
     #[test]
     fn parses_line_function_and_region_tallies() {

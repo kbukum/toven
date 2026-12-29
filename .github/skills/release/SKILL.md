@@ -8,7 +8,7 @@ user-invocable: true
 
 Toven is a **single Cargo workspace of binaries and internal crates — every crate is `publish = false`**, so a release is **not** a crates.io publish. A release is a signed, tagged **binary** release: the manually dispatched `Release` workflow ([`.github/workflows/release.yml`](../../workflows/release.yml)) builds a per-target `toven` archive for every supported target, assembles a CycloneDX SBOM and a combined `SHA256SUMS`, keyless-signs that checksum file with Sigstore/cosign, then — behind the protected `release` environment's required-reviewer gate — runs `toven release publish`, which **creates the version tag itself** and cuts the hosted GitHub Release with build provenance attested over the published `SHA256SUMS`. The whole workspace shares one version (root `Cargo.toml`); `PACKAGE_VERSION` in the `Makefile` is derived from it.
 
-The release is **not** driven by pushing a `v*` tag. `toven release publish` creates the tag from inside the gated workflow; a tag-triggered run would race its own immutable-tag preflight, so `release.yml` is `workflow_dispatch`-only (see [`docs/self-hosting.md`](../../../docs/self-hosting.md) "Release approval pipeline"). The `Release Readiness` workflow ([`.github/workflows/release-readiness.yml`](../../workflows/release-readiness.yml)) is a **non-mutating** preview only, on PRs and `main`.
+The release is **not** driven by pushing a `v*` tag. `toven release publish` creates the tag from inside the gated workflow; a tag-triggered run would race its own immutable-tag preflight, so `release.yml` is `workflow_dispatch`-only (see [`docs/self-hosting.md`](../../../docs/self-hosting.md) "Release approval pipeline"). The release jobs in [`ci.yml`](../../workflows/ci.yml) are **non-mutating** previews only, on PRs and `main`.
 
 The [supply chain and release rules](../../../docs/engineering.md#supply-chain-and-release) still apply: supply chain pinned and clean, `Cargo.lock` committed, artifacts signed with SBOM and provenance.
 
@@ -28,11 +28,10 @@ make release-dry-run    # cargo metadata sanity + full --release --all-features 
 make deny               # cargo-deny: advisories, bans, licenses, sources
 ```
 
-Then dry-run the release-readiness and supply-chain workflows locally, and rebuild the artifacts:
+Then dry-run the CI workflow locally (it includes the dependency, coverage, and release-readiness jobs):
 
 ```bash
-make act-release-readiness   # runs .github/workflows/release-readiness.yml via act (includes the release-archive package job)
-make act-supply-chain        # runs .github/workflows/supply-chain.yml via act
+make act-ci                  # runs .github/workflows/ci.yml via act
 ```
 
 To package a native-target archive directly, drive the engine verb (the workflow runs the same verb per matrix target):

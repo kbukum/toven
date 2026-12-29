@@ -84,7 +84,7 @@ The coverage task writes its profiles under `target/toven/coverage/`. A profile'
 JavaScript test runners write LCOV paths relative to the package they ran in. `toven init` renders a `coverage` task when every package's `test` script runs the same runner, and points it at `target/toven/coverage/js-{module.name}`. Each package's paths then resolve against that package, so a file one package measures in another (`../core/src/index.js`) is credited to the package that owns it, never to the workspace root.
 
 | Runner | Flags the rendered task adds | Notes |
-|---|---|---|
+| --- | --- | --- |
 | Vitest | `--coverage.enabled --coverage.reporter=lcovonly --coverage.reportsDirectory=<dir>` | Needs a coverage provider installed, `@vitest/coverage-v8` or `@vitest/coverage-istanbul`. |
 | Jest | `--coverage --coverageReporters=lcovonly --coverageDirectory=<dir>` | |
 | `bun test` | `--coverage --coverage-reporter=lcov --coverage-dir=<dir>` | Writes no branch records, so there is no `region` metric. |
@@ -105,7 +105,7 @@ CLI override > module override > named profile > ecosystem setting > adapter def
 ## Threshold options
 
 | Option | Effect |
-|---|---|
+| --- | --- |
 | `--line <PCT>` | Override line threshold |
 | `--function <PCT>` | Override function threshold |
 | `--region <PCT>` | Override region threshold |

@@ -81,7 +81,7 @@ Toven does not correct unknown task flags because they may belong to the underly
 Tool-specific gates are ordinary tasks. Toven resolves and runs them through the same machinery.
 
 | Task | Ecosystem | Resolves to |
-|---|---|---|
+| --- | --- | --- |
 | `structure` | `command` | `ast-grep scan`, the declare-only `lib.rs` and `mod.rs` guard |
 | `docs-build` | `command` | `mdbook build docs` |
 | `deny` | `rust` | `cargo deny check advisories bans licenses sources` |
@@ -166,7 +166,7 @@ toven test --workspace rust --view stream
 ```
 
 | View | Behavior |
-|---|---|
+| --- | --- |
 | `auto` | Select panes, tiles, or stream from terminal and concurrency conditions |
 | `tiles` | One terminal region per active unit |
 | `panes` | tmux panes when supported, otherwise tiles |
@@ -223,7 +223,7 @@ The shutdown behavior is policy-driven, so an embedder can select the signal set
 ## Options
 
 | Option | Effect |
-|---|---|
+| --- | --- |
 | `--dry-run` | Plan without execution |
 | `--explain` | Plan and report reasoning without execution |
 | `--fail-fast` | Stop scheduling after the first failure |
