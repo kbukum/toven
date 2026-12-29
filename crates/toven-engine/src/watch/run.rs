@@ -18,15 +18,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures::StreamExt as _;
-use rskit_errors::AppResult;
+use rskit_errors::{AppError, AppResult};
 use tokio_util::sync::CancellationToken;
-use toven_model::{AbsPath, Event, RunStats};
+use toven_model::{AbsPath, Event, Plan, RunStats};
 use toven_ports::{
     ChangeBatch, CommandRunner, PlanReporter, Provider, Reporter, SourceDigest, ToolchainProber,
     WatchSource,
 };
 
-use crate::apply::{ApplyOptions, apply};
+use crate::apply::{ApplyOptions, apply, goal_ids};
 use crate::output::UnitOutputChannel;
 use toven_core::config::Document;
 use toven_core::federation::baseline::MemberVcsReaders;
@@ -156,7 +156,9 @@ impl<S: RawOutputSink> WatchSession<'_, S> {
     async fn iterate(&mut self, request: &PlanRequest) -> AppResult<RunStats> {
         let host = PlanHost::new(self.readers, self.digest, self.prober, self.cache_store);
         let mut buffered = PlanReporter::new(self.reporter);
-        let plan = match plan(request, self.document, self.providers, host, &mut buffered) {
+        let plan = match plan(request, self.document, self.providers, host, &mut buffered)
+            .and_then(reject_persistent_goals)
+        {
             Ok(plan) => plan,
             Err(error) => {
                 buffered.abort()?;
@@ -222,6 +224,22 @@ impl<S: RawOutputSink> WatchSession<'_, S> {
             .find(|entry| entry.member().is_none())
             .map_or_else(|| Ok(false), |entry| entry.reader().is_ignored(relative))
     }
+}
+
+/// Refuse a plan whose persistent units would hold the run: the watch loop
+/// could never rerun them.
+fn reject_persistent_goals(plan: Plan) -> AppResult<Plan> {
+    let goals = goal_ids(&plan);
+    if goals.is_empty() {
+        return Ok(plan);
+    }
+    Err(AppError::invalid_input(
+        "watch",
+        format!(
+            "persistent task(s) {} run until stopped, so --watch cannot rerun them; run without --watch",
+            goals.join(", ")
+        ),
+    ))
 }
 
 /// Resolve `roots` to the absolute workspace roots a watch observes.

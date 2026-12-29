@@ -20,7 +20,7 @@ use tokio_util::sync::CancellationToken;
 use toven_exec::{ProcessCommandRunner, ProcessToolRunner};
 use toven_model::ExecutionReadiness;
 use toven_ports::{
-    CommandRunner, Invocation, OutputObserver, StartOutcome, ToolInvocation, ToolRunner,
+    CommandRunner, HeldExit, Invocation, OutputObserver, StartOutcome, ToolInvocation, ToolRunner,
 };
 
 fn pid_alive(pid: u32) -> bool {
@@ -179,6 +179,55 @@ async fn tool_runner_registers_children_and_shutdown_reaps_the_group() {
     );
     let _ = run.await;
     assert_eq!(supervisor.registry_len(), 0);
+}
+
+#[tokio::test]
+async fn a_held_process_reports_how_it_ended() {
+    let workspace = TestWorkspace::new("exec-held-exit");
+    let runner = ProcessCommandRunner::new(workspace.path());
+    let start = |script: &str| {
+        let invocation = Invocation::new("held", ["sh", "-c", script].map(String::from).to_vec())
+            .with_persistent(true)
+            .with_readiness(ExecutionReadiness::Started);
+        let runner = &runner;
+        async move {
+            match runner
+                .start_persistent(
+                    &invocation,
+                    CancellationToken::new(),
+                    OutputObserver::none(),
+                )
+                .await
+                .expect("persistent start")
+            {
+                StartOutcome::Ready { process, .. } => process,
+                StartOutcome::FailedReadiness { .. } => panic!("should be ready"),
+            }
+        }
+    };
+
+    let crashed = start("exit 3").await;
+    let exit = tokio::task::spawn_blocking(move || crashed.wait())
+        .await
+        .expect("join")
+        .expect("wait");
+    assert_eq!(exit, HeldExit::Exited { exit_code: Some(3) });
+
+    let exited = start("exit 4").await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        exited.shutdown().expect("shutdown"),
+        HeldExit::Exited { exit_code: Some(4) }
+    );
+
+    let running = start("sleep 30").await;
+    let stopper = running.stopper();
+    let waiting = tokio::task::spawn_blocking(move || running.wait());
+    stopper.cancel();
+    assert_eq!(
+        waiting.await.expect("join").expect("wait"),
+        HeldExit::Stopped
+    );
 }
 
 #[tokio::test]

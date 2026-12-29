@@ -18,6 +18,8 @@ All notable changes to Toven are documented here. The format is based on [Keep a
 - `toven doctor` now checks every program a task runs (such as `gofmt` or `golangci-lint`), not just each ecosystem's main tool. These programs are looked up on `PATH` without being run.
 - A mistyped task name now gets one suggestion. When a near-miss task exists, the competing "If you meant the built-in" hint is no longer added.
 - Running Toven from a git hook no longer lets an inherited `GIT_DIR` redirect its own git commands. Revisions and ignore rules are read through libgit2, and tag signing, member checkout, and release rollback, which run the git CLI, refuse to start while git repository variables are set.
+- A persistent task that nothing depends on now keeps running until it exits or you stop the run, instead of being killed as soon as it was ready. A persistent process that crashes on its own fails the run instead of being reported as torn down. **Breaking:** `--watch` rejects such a task.
+- An internal runner error now cancels the units still running beside it before returning, instead of leaving them to finish.
 
 ### Security
 

@@ -416,6 +416,110 @@ fn persistent_ready_gates_dependent_and_tears_down_after_drain() {
     );
 }
 
+fn service(id: &str) -> ExecutionUnit {
+    let mut service = unit(id);
+    service.persistent = true;
+    service.cache = CacheVerdict::Disabled;
+    service.cache_key = None;
+    service
+}
+
+fn finished_status(reporter: &RecordingReporter, id: &str) -> Vec<(UnitStatus, Option<i32>)> {
+    reporter
+        .events()
+        .iter()
+        .filter_map(|event| match event {
+            Event::UnitFinished {
+                unit_id,
+                status,
+                exit_code,
+                ..
+            } if unit_id == id => Some((*status, *exit_code)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_persistent_goal_runs_until_the_run_is_cancelled() {
+    let plan = Plan::new(vec![service("service")], vec![vec!["service".into()]]);
+    let runner = Arc::new(FakeCommandRunner::new());
+    let runner_port: Arc<dyn CommandRunner> = runner.clone();
+    let cache = RecordingCacheWriter::new();
+    let mut reporter = RecordingReporter::new();
+    let mut output = UnitOutputChannel::new(RecordingRawOutputSink::new());
+    let cancel = tokio_util::sync::CancellationToken::new();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .enable_io()
+        .build()
+        .expect("runtime");
+
+    runtime.block_on(async {
+        let run = apply(
+            &plan,
+            runner_port,
+            &cache,
+            &mut reporter,
+            &mut output,
+            ApplyOptions::default(),
+            cancel.clone(),
+        );
+        tokio::pin!(run);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(200), &mut run)
+                .await
+                .is_err(),
+            "the run ended while its persistent goal was still running"
+        );
+        cancel.cancel();
+        run.await.expect("apply succeeds")
+    });
+
+    assert_eq!(runner.shutdowns(), vec!["service".to_string()]);
+    assert_eq!(
+        finished_status(&reporter, "service"),
+        vec![(UnitStatus::TornDown, None)]
+    );
+}
+
+#[test]
+fn a_persistent_goal_that_crashes_fails_the_run() {
+    let plan = Plan::new(vec![service("service")], vec![vec!["service".into()]]);
+    let runner = Arc::new(FakeCommandRunner::new().with_persistent_exit("service", Some(3)));
+    let cache = RecordingCacheWriter::new();
+    let mut reporter = RecordingReporter::new();
+
+    let stats = run(&plan, &runner, &cache, &mut reporter);
+
+    assert_eq!(stats.failed_units, 1);
+    assert_eq!(
+        finished_status(&reporter, "service"),
+        vec![(UnitStatus::Failed, Some(3))]
+    );
+}
+
+#[test]
+fn a_service_that_crashed_before_teardown_is_reported_failed() {
+    let mut test = unit("test");
+    test.depends_on = vec!["service".to_string()];
+    let plan = Plan::new(
+        vec![service("service"), test],
+        vec![vec!["service".into()], vec!["test".into()]],
+    );
+    let runner = Arc::new(FakeCommandRunner::new().with_persistent_exit("service", None));
+    let cache = RecordingCacheWriter::new();
+    let mut reporter = RecordingReporter::new();
+
+    let stats = run(&plan, &runner, &cache, &mut reporter);
+
+    assert_eq!(stats.failed_units, 1);
+    assert_eq!(
+        finished_status(&reporter, "service"),
+        vec![(UnitStatus::Failed, None)]
+    );
+}
+
 #[test]
 fn persistent_readiness_failure_blocks_dependents() {
     let mut service = unit("service");
@@ -780,6 +884,7 @@ fn serial_run_with_a_persistent_unit_keeps_normal_output_buffered() {
     );
     let runner = Arc::new(
         FakeCommandRunner::new()
+            .with_persistent_exit("service", Some(0))
             .with_output(
                 "normal",
                 vec![chunk("normal", OutputStream::Stdout, b"normal\n")],
@@ -990,7 +1095,7 @@ fn persistent_service_waits_until_all_dependents_are_terminal() {
 }
 
 #[test]
-fn persistent_goal_without_dependents_is_held_until_run_end_backstop() {
+fn persistent_goal_is_held_until_after_the_other_waves() {
     let mut service = unit("service");
     service.persistent = true;
     service.cache = CacheVerdict::Disabled;
@@ -1000,7 +1105,7 @@ fn persistent_goal_without_dependents_is_held_until_run_end_backstop() {
         vec![service, normal],
         vec![vec!["service".into()], vec!["normal".into()]],
     );
-    let runner = Arc::new(FakeCommandRunner::new());
+    let runner = Arc::new(FakeCommandRunner::new().with_persistent_exit("service", Some(0)));
     let cache = RecordingCacheWriter::new();
     let mut reporter = RecordingReporter::new();
 
@@ -1024,6 +1129,7 @@ fn persistent_goal_without_dependents_is_held_until_run_end_backstop() {
 
 #[test]
 fn lifo_backstop_tears_down_multiple_persistent_goals_in_reverse_start_order() {
+    // A failed run never waits on its goals; the backstop stops them LIFO.
     let mut first = unit("first");
     first.persistent = true;
     first.cache = CacheVerdict::Disabled;
@@ -1033,10 +1139,14 @@ fn lifo_backstop_tears_down_multiple_persistent_goals_in_reverse_start_order() {
     second.cache = CacheVerdict::Disabled;
     second.cache_key = None;
     let plan = Plan::new(
-        vec![first, second],
-        vec![vec!["first".into()], vec!["second".into()]],
+        vec![first, second, unit("broken")],
+        vec![
+            vec!["first".into()],
+            vec!["second".into()],
+            vec!["broken".into()],
+        ],
     );
-    let runner = Arc::new(FakeCommandRunner::new());
+    let runner = Arc::new(FakeCommandRunner::new().with_failure("broken"));
     let cache = RecordingCacheWriter::new();
     let mut reporter = RecordingReporter::new();
 
@@ -1231,7 +1341,9 @@ fn process_command_runner_smoke_covers_argv_cwd_capture_nonzero_and_readiness() 
         ))
         .expect("persistent start");
     match started {
-        toven_ports::StartOutcome::Ready { process, .. } => process.shutdown().expect("shutdown"),
+        toven_ports::StartOutcome::Ready { process, .. } => {
+            process.shutdown().expect("shutdown");
+        }
         toven_ports::StartOutcome::FailedReadiness { .. } => panic!("readiness should succeed"),
     }
     let mut seen = Vec::new();
@@ -1342,7 +1454,9 @@ fn process_command_runner_readiness_command_inherits_invocation_environment() {
         ))
         .expect("persistent start");
     match started {
-        toven_ports::StartOutcome::Ready { process, .. } => process.shutdown().expect("shutdown"),
+        toven_ports::StartOutcome::Ready { process, .. } => {
+            process.shutdown().expect("shutdown");
+        }
         toven_ports::StartOutcome::FailedReadiness { output } => {
             panic!("readiness command should inherit PATH and succeed, got: {output:?}")
         }
@@ -1488,6 +1602,53 @@ fn output_delivery_policy_is_independent_of_verbosity() {
 }
 
 #[test]
+fn a_runner_error_cancels_its_in_flight_siblings() {
+    let plan = Plan::new(
+        vec![unit("slow"), unit("boom")],
+        vec![vec!["slow".into(), "boom".into()]],
+    );
+    let runner = Arc::new(
+        FakeCommandRunner::new()
+            .with_blocking("slow")
+            .with_error("boom"),
+    );
+    let runner_port: Arc<dyn CommandRunner> = runner.clone();
+    let cache = RecordingCacheWriter::new();
+    let mut reporter = RecordingReporter::new();
+    let mut output = UnitOutputChannel::new(RecordingRawOutputSink::new());
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .enable_io()
+        .build()
+        .expect("runtime");
+
+    let result = runtime.block_on(async {
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            apply(
+                &plan,
+                runner_port,
+                &cache,
+                &mut reporter,
+                &mut output,
+                ApplyOptions {
+                    max_parallel: 2,
+                    ..ApplyOptions::default()
+                },
+                tokio_util::sync::CancellationToken::new(),
+            ),
+        )
+        .await
+    });
+
+    assert!(
+        result.expect("apply waited on the sibling").is_err(),
+        "the runner error propagates"
+    );
+    assert_eq!(runner.cancelled(), vec!["slow".to_string()]);
+}
+
+#[test]
 fn wave_error_still_tears_down_held_persistent_processes() {
     // A persistent service reaches readiness in wave 0 and is held; wave 1 then
     // aborts with a propagated runner error. Teardown and pool shutdown must still
@@ -1600,7 +1761,11 @@ fn teardown_drains_live_output_under_backpressure_lifo_backstop() {
         vec![service, normal],
         vec![vec!["service".into()], vec!["normal".into()]],
     );
-    let runner = Arc::new(FakeCommandRunner::new().with_teardown_output("service", 8));
+    let runner = Arc::new(
+        FakeCommandRunner::new()
+            .with_teardown_output("service", 8)
+            .with_failure("normal"),
+    );
     let cache = RecordingCacheWriter::new();
     let mut reporter = RecordingReporter::new();
 

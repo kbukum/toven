@@ -83,9 +83,9 @@ pub use config::{
 pub use discover::{DISCOVERY_SCHEMA_VERSION, DiscoverContext, DiscoverRequest, DiscoverResponse};
 pub use driver::{DriverLocator, DriverWizard};
 pub use exec::{
-    CommandRunner, DroppedOutput, ForwardEnvAs, HeldProcess, Invocation, InvocationEnvPolicy,
-    InvocationEnvironment, OutputObserver, RunOutcome, StartOutcome, ToolInvocation, ToolOutcome,
-    ToolRunner, Truncation,
+    CommandRunner, DroppedOutput, ForwardEnvAs, HeldExit, HeldProcess, Invocation,
+    InvocationEnvPolicy, InvocationEnvironment, OutputObserver, RunOutcome, StartOutcome,
+    ToolInvocation, ToolOutcome, ToolRunner, Truncation,
 };
 pub use hook::{HookInvocation, HookPhase, HookRunner};
 pub use merge::{merge_coverage, merge_release, merge_task};

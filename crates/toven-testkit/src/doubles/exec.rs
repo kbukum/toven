@@ -18,8 +18,8 @@ use rskit_process::LifecyclePolicy;
 use tokio_util::sync::CancellationToken;
 use toven_model::{OutputStream, UnitOutput};
 use toven_ports::{
-    CommandRunner, HeldProcess, Invocation, InvocationEnvironment, OutputObserver, RunOutcome,
-    StartOutcome,
+    CommandRunner, HeldExit, HeldProcess, Invocation, InvocationEnvironment, OutputObserver,
+    RunOutcome, StartOutcome,
 };
 
 /// How long a non-blocking scripted run "occupies" a slot, so concurrent runs
@@ -46,6 +46,7 @@ pub struct FakeCommandRunner {
     blocking_persistent: HashSet<String>,
     outputs: HashMap<String, Vec<UnitOutput>>,
     teardown_outputs: HashMap<String, usize>,
+    persistent_exits: HashMap<String, Option<i32>>,
     log: Arc<Mutex<RunLog>>,
     shutdowns: Arc<Mutex<Vec<String>>>,
     active: Arc<Mutex<HashSet<String>>>,
@@ -70,6 +71,7 @@ impl FakeCommandRunner {
             blocking_persistent: HashSet::new(),
             outputs: HashMap::new(),
             teardown_outputs: HashMap::new(),
+            persistent_exits: HashMap::new(),
             log: Arc::new(Mutex::new(RunLog::default())),
             shutdowns: Arc::new(Mutex::new(Vec::new())),
             active: Arc::new(Mutex::new(HashSet::new())),
@@ -112,6 +114,18 @@ impl FakeCommandRunner {
     #[must_use]
     pub fn with_blocking_persistent(mut self, unit_id: impl Into<String>) -> Self {
         self.blocking_persistent.insert(unit_id.into());
+        self
+    }
+
+    /// Script `unit_id`'s held process to have exited on its own with
+    /// `exit_code`. Without a script it runs until stopped.
+    #[must_use]
+    pub fn with_persistent_exit(
+        mut self,
+        unit_id: impl Into<String>,
+        exit_code: Option<i32>,
+    ) -> Self {
+        self.persistent_exits.insert(unit_id.into(), exit_code);
         self
     }
 
@@ -241,14 +255,13 @@ struct FakeHeldProcess {
     observer: OutputObserver,
     /// Number of chunks emitted during shutdown on a dedicated reader thread.
     teardown_chunks: usize,
+    /// The scripted exit of a process that died on its own.
+    exit: Option<HeldExit>,
+    stop: CancellationToken,
 }
 
-impl HeldProcess for FakeHeldProcess {
-    fn unit_id(&self) -> &str {
-        &self.unit_id
-    }
-
-    fn shutdown(self: Box<Self>) -> AppResult<()> {
+impl FakeHeldProcess {
+    fn finish(self) -> AppResult<HeldExit> {
         // Mirror a real persistent process: a dedicated reader thread flushes final
         // output (here via the live-output observer's `blocking_send` backpressure
         // path) and shutdown joins it. If the APPLY consumer does not keep draining the
@@ -276,7 +289,28 @@ impl HeldProcess for FakeHeldProcess {
             .lock()
             .expect("shutdowns poisoned")
             .push(self.unit_id.clone());
-        Ok(())
+        Ok(self.exit.unwrap_or(HeldExit::Stopped))
+    }
+}
+
+impl HeldProcess for FakeHeldProcess {
+    fn unit_id(&self) -> &str {
+        &self.unit_id
+    }
+
+    fn stopper(&self) -> CancellationToken {
+        self.stop.clone()
+    }
+
+    fn wait(self: Box<Self>) -> AppResult<HeldExit> {
+        while self.exit.is_none() && !self.stop.is_cancelled() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        self.finish()
+    }
+
+    fn shutdown(self: Box<Self>) -> AppResult<HeldExit> {
+        self.finish()
     }
 }
 
@@ -385,10 +419,15 @@ impl CommandRunner for FakeCommandRunner {
         Ok(StartOutcome::Ready {
             output: Vec::new(),
             process: Box::new(FakeHeldProcess {
+                exit: self
+                    .persistent_exits
+                    .get(&unit_id)
+                    .map(|&exit_code| HeldExit::Exited { exit_code }),
                 unit_id,
                 shutdowns: Arc::clone(&self.shutdowns),
                 observer: output,
                 teardown_chunks,
+                stop: cancel.child_token(),
             }),
         })
     }
