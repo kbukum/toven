@@ -93,9 +93,38 @@ fn publishable_config_exposes_a_release_target() {
     let reader = toven_testkit::doubles::FakeVcsReader::new();
     assert!(
         adapter
-            .release_target(&reader)
+            .release_target(std::path::Path::new("/repo"), &reader)
             .expect("release target")
             .is_some()
+    );
+}
+
+#[test]
+fn a_release_target_reads_manifests_under_the_project_root() {
+    let workspace = toven_testkit::TestWorkspace::new("rust-release-root");
+    workspace
+        .write_file(
+            "crates/core/Cargo.toml",
+            b"[package]\nname = \"core\"\nversion = \"1.4.2\"\n",
+        )
+        .expect("manifest");
+    let mut module = toven_model::Module::new(
+        toven_model::ModuleRef::new(toven_model::EcosystemId::new("rust").expect("id"), "core")
+            .expect("ref"),
+        toven_model::RepoPath::new("crates/core").expect("path"),
+    );
+    module.manifest = Some(toven_model::RepoPath::new("crates/core/Cargo.toml").expect("path"));
+    let adapter = configure("adapter/single-manifest.toml");
+    let reader = toven_testkit::doubles::FakeVcsReader::new();
+
+    let target = adapter
+        .release_target(workspace.path(), &reader)
+        .expect("release target")
+        .expect("publishable");
+
+    assert_eq!(
+        target.declared_version(&module).expect("version"),
+        Some(rskit_version::semver::Version::new(1, 4, 2))
     );
 }
 
@@ -105,7 +134,7 @@ fn release_publish_policy_does_not_remove_the_release_target() {
     let reader = toven_testkit::doubles::FakeVcsReader::new();
     assert!(
         adapter
-            .release_target(&reader)
+            .release_target(std::path::Path::new("/repo"), &reader)
             .expect("release target")
             .is_some()
     );

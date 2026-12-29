@@ -1,5 +1,7 @@
 //! The config-bearing adapter instance produced by [`Provider::configure`].
 
+use std::path::Path;
+
 use rskit_errors::AppResult;
 use toven_model::{AbsPath, ToolchainTag};
 
@@ -100,8 +102,13 @@ pub trait ConfiguredAdapter {
     /// mechanics — the composed per-phase seam
     /// ([`ReleaseAdapter`]). Publication policy (`registry`, tag-only, excluded)
     /// and per-phase backing (native or delegated) are resolved by the engine
-    /// from configuration.
-    fn release_target(&self, reader: &dyn VcsReader) -> AppResult<Option<Box<dyn ReleaseAdapter>>>;
+    /// from configuration. `project_root` is the directory module manifest
+    /// paths are relative to.
+    fn release_target(
+        &self,
+        project_root: &Path,
+        reader: &dyn VcsReader,
+    ) -> AppResult<Option<Box<dyn ReleaseAdapter>>>;
 
     /// The resolved engine-common knobs (`run_strategy`, `release`, `tasks`).
     fn common(&self) -> &CommonEcosystemConfig;

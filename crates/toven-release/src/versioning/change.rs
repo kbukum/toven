@@ -119,15 +119,15 @@ pub(crate) fn detect_in_order(
             BaselineSource::Registry { diff } if overrides.offline() || resolved.offline => diff,
             _ => &source,
         };
-        let Some(spec) = baseline_spec(
+        let baseline = crate::versioning::baseline::resolve_baseline(
             module,
-            overrides.base(),
-            &snapshot.tags,
             source,
             reader.reader(),
             target,
-            &mut changes.baselines,
-        )?
+            &resolved.registry_credentials(),
+            &snapshot.tags,
+        )?;
+        let Some(spec) = baseline_spec(module, overrides.base(), baseline, &mut changes.baselines)
         else {
             changes.changed.insert(key.clone());
             changes.records.insert(key.clone(), Vec::new());
@@ -217,47 +217,32 @@ fn collect_commits(
         .commits_since(since, Some(module.root.as_path()))
 }
 
-/// Resolve the diff baseline for one module's release change detection.
+/// Turn a resolved baseline into the diff spec for change detection, recording
+/// it in `baselines`.
 ///
-/// A release baseline answers "what changed **since the last release**". The
-/// module's [`BaselineSource`] — its own release tag, a shared umbrella tag, or
-/// the registry's max published version (composed by
-/// [`default_baseline_source`]) — is resolved to a concrete
-/// [`ReleaseBaseline`] by the shared [`resolve_baseline`] resolver. `--base`
-/// overrides the diff ref explicitly *when a released anchor exists*, while the
-/// anchor's version continues to anchor idempotency.
+/// `--base` overrides the diff ref explicitly *when a released anchor exists*,
+/// while the anchor's version continues to anchor idempotency.
 ///
-/// When the source resolves no anchor at all the module has never been
-/// released, so `None` is returned and the caller treats the module as an
-/// *initial release*: every module is unreleased, and nothing has been
-/// published yet to diff against. `--base` is deliberately **not** honored in
-/// that case, and neither is a branch ref such as `[project].base_ref` —
-/// diffing a never-released module against `origin/main` reports no changes on
-/// that branch and would silently plan an empty first release.
+/// When there is no anchor at all the module has never been released, so `None`
+/// is returned and the caller treats the module as an *initial release*: every
+/// module is unreleased, and nothing has been published yet to diff against.
+/// `--base` is deliberately **not** honored in that case, and neither is a
+/// branch ref such as `[project].base_ref` — diffing a never-released module
+/// against `origin/main` reports no changes on that branch and would silently
+/// plan an empty first release.
 fn baseline_spec(
     module: &Module,
     base_override: Option<&str>,
-    tags: &[TagRef],
-    source: &BaselineSource,
-    reader: &dyn toven_ports::VcsReader,
-    version_source: &dyn toven_ports::VersionSource,
+    baseline: ReleaseBaseline,
     baselines: &mut BTreeMap<ModuleKey, ReleaseBaseline>,
-) -> AppResult<Option<BaselineSpec>> {
-    let baseline = crate::versioning::baseline::resolve_baseline(
-        module,
-        source,
-        reader,
-        version_source,
-        tags,
-    )?;
-
+) -> Option<BaselineSpec> {
     // No anchor at all: the module has never been released, so it is always an
     // initial release. `--base` is not honored here — a never-released module
     // has nothing to diff against, and letting a branch ref stand in would
     // silently plan an empty first release.
     if baseline.is_initial() {
         baselines.insert(module.key(), baseline);
-        return Ok(None);
+        return None;
     }
 
     // `--base` overrides the diff ref (default: the release tag commit) while the
@@ -266,12 +251,9 @@ fn baseline_spec(
     // there is no ref to diff against: record the baseline (it still anchors
     // idempotency) and report no diff spec rather than passing an empty ref into
     // the VCS.
-    let Some(diff_ref) = diff_ref(base_override, baseline.target.as_ref()) else {
-        baselines.insert(module.key(), baseline);
-        return Ok(None);
-    };
+    let diff_ref = diff_ref(base_override, baseline.target.as_ref());
     baselines.insert(module.key(), baseline);
-    Ok(Some(BaselineSpec::explicit(diff_ref)))
+    diff_ref.map(BaselineSpec::explicit)
 }
 
 /// Resolve the [`BaselineSource`] for a module from its configured `baseline`

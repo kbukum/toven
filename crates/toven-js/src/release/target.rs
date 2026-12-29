@@ -261,20 +261,36 @@ impl VersionSource for NpmRegistryTarget {
         )
     }
 
-    /// The versions npm's configured registry reports for the package.
-    ///
-    /// The query uses the npm configuration of the package's root (`.npmrc`
-    /// scoped registries included), not `release.registry`; the publish
-    /// classification is the idempotency backstop either way.
-    fn published_versions(&self, module: &Module) -> AppResult<Vec<Version>> {
-        let Some(package) = module.package.as_deref() else {
+    /// The versions `release.registry` reports for the package, queried with
+    /// the npm configuration of the package's root (`.npmrc` included).
+    fn published_versions(
+        &self,
+        module: &Module,
+        credentials: &ReleaseCredentials,
+    ) -> AppResult<Vec<Version>> {
+        let (Some(package), Some(registry)) = (module.package.as_deref(), credentials.registry())
+        else {
             return Ok(Vec::new());
         };
+        let url = registry::registry_url(registry)?;
+        // A read may need the token a private registry publishes with; without
+        // it npm falls back to its ambient credential.
+        let secret = token_injection(credentials, &url, rskit_util::env::get_non_empty)
+            .ok()
+            .flatten();
         let (dir, _) = self.root_of(module)?;
-        let argv = ["npm", "view", package, "versions", "--json"]
-            .map(ToString::to_string)
-            .to_vec();
-        let output = self.run(argv, &dir, QUERY_TIMEOUT, MAX_QUERY_OUTPUT_BYTES, None)?;
+        let argv = [
+            "npm",
+            "view",
+            package,
+            "versions",
+            "--json",
+            "--registry",
+            url.as_str(),
+        ]
+        .map(ToString::to_string)
+        .to_vec();
+        let output = self.run(argv, &dir, QUERY_TIMEOUT, MAX_QUERY_OUTPUT_BYTES, secret)?;
         registry::published_versions(package, &output)
     }
 

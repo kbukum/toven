@@ -25,7 +25,7 @@ use async_trait::async_trait;
 use rskit_errors::{AppError, AppResult, ErrorCode};
 use tokio_util::sync::CancellationToken;
 use toven_model::{EcosystemId, MemberId, Module, ModuleKey};
-use toven_ports::{Provider, Reporter};
+use toven_ports::{Provider, ReleaseCredentials, Reporter};
 use toven_runtime::{Completed, UnitOperation, UnitSpec};
 
 use crate::ReleaseTargets;
@@ -110,6 +110,8 @@ struct RegistryModule {
     member: Option<MemberId>,
     /// The train's ecosystem.
     ecosystem: EcosystemId,
+    /// The registry the module publishes to.
+    registry: ReleaseCredentials,
 }
 
 /// The shared, workspace-coupled prerequisites for `release readiness`, resolved
@@ -183,6 +185,7 @@ impl ReadinessInputs {
                 module: module.clone(),
                 member: module.member.clone(),
                 ecosystem: module.id.ecosystem.clone(),
+                registry: resolved.registry_credentials(),
             });
         }
 
@@ -274,7 +277,10 @@ fn eval_registry_idempotent(inputs: &ReadinessInputs) -> AppResult<ReadinessChec
         let Some(declared) = target.declared_version(&module.module)? else {
             continue;
         };
-        if let Some(max_published) = target.published_versions(&module.module)?.into_iter().max()
+        if let Some(max_published) = target
+            .published_versions(&module.module, &module.registry)?
+            .into_iter()
+            .max()
             && declared < max_published
         {
             behind.push(format!(

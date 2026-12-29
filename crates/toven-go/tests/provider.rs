@@ -83,7 +83,7 @@ fn go_exposes_release_target() {
     let reader = toven_testkit::doubles::FakeVcsReader::new();
     assert!(
         adapter
-            .release_target(&reader)
+            .release_target(std::path::Path::new("/repo"), &reader)
             .expect("release target")
             .is_some()
     );

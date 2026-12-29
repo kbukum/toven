@@ -39,7 +39,11 @@ impl VersionSource for FakeReleaseTarget {
     fn declared_version(&self, _module: &Module) -> AppResult<Option<Version>> {
         Ok(Some(Version::new(0, 1, 0)))
     }
-    fn published_versions(&self, _module: &Module) -> AppResult<Vec<Version>> {
+    fn published_versions(
+        &self,
+        _module: &Module,
+        _credentials: &ReleaseCredentials,
+    ) -> AppResult<Vec<Version>> {
         Ok(Vec::new())
     }
     fn version_in_manifest(&self, _manifest: &str) -> AppResult<Option<Version>> {
@@ -176,6 +180,7 @@ impl ConfiguredAdapter for FakeConfigured {
     }
     fn release_target(
         &self,
+        _project_root: &std::path::Path,
         _reader: &dyn VcsReader,
     ) -> AppResult<Option<Box<dyn ReleaseAdapter>>> {
         Ok(Some(Box::new(FakeReleaseTarget)))
@@ -429,7 +434,7 @@ fn port_traits_are_object_safe() {
     // Exercise every release phase contract (directly and via the adapter seam).
     let reader = FakeVcs;
     let target = configured
-        .release_target(&reader)
+        .release_target(Path::new("/repo"), &reader)
         .expect("ok")
         .expect("present");
     assert_eq!(
@@ -444,7 +449,12 @@ fn port_traits_are_object_safe() {
         target.declared_version_required(&module).expect("ok").minor,
         1
     );
-    assert!(target.published_versions(&module).expect("ok").is_empty());
+    assert!(
+        target
+            .published_versions(&module, &ReleaseCredentials::default())
+            .expect("ok")
+            .is_empty()
+    );
     let artifact = target.package(&module).expect("packages");
     target
         .apply_release(&module, &ReleaseMutation::version(Version::new(1, 0, 0)))

@@ -14,7 +14,9 @@ use toven_ports::{
     ToolOutcome, VersionSource, Visibility,
 };
 
-use super::target::{CargoRegistryTarget, MAX_CARGO_OUTPUT_BYTES};
+use super::target::{
+    CARGO_BUILD_TIMEOUT, CargoRegistryTarget, MAX_CARGO_OUTPUT_BYTES, package_name,
+};
 
 /// The environment variable cargo reads for the registry publish token. A
 /// configured `token_env` is resolved to its value and injected under this name
@@ -55,7 +57,7 @@ impl Publisher for CargoRegistryTarget {
                 ),
             ));
         }
-        let path = Self::manifest_path(module)?;
+        let path = self.manifest_path(module)?;
         // Resolve the registry-token *mapping* here, at the toolchain boundary —
         // which ambient variable holds the token and which name cargo reads it
         // under — and hand only those names across the seam. The runner resolves
@@ -63,12 +65,13 @@ impl Publisher for CargoRegistryTarget {
         // `None` lets cargo resolve its ambient credential as usual.
         let token = registry_token_injection(credentials, rskit_util::env::get_non_empty)?;
         let output = self.cargo_with_env(
-            Self::working_root()?,
+            self.working_root(),
             publish_argv(&path, registry),
             token,
             MAX_CARGO_OUTPUT_BYTES,
+            CARGO_BUILD_TIMEOUT,
         )?;
-        classify_publish(self, module, &output)
+        classify_publish(self, module, credentials, &output)
     }
 }
 
@@ -167,6 +170,29 @@ fn cargo_registry_env_key(registry: &str) -> String {
         .collect()
 }
 
+/// The `cargo search` argv that reads `package` from `registry`.
+pub(super) fn search_argv(package: &str, registry: &str) -> Vec<String> {
+    let mut argv = vec![
+        "search".to_string(),
+        package.to_string(),
+        "--limit".to_string(),
+        "1".to_string(),
+    ];
+    if !is_default_registry(Some(registry)) {
+        argv.push("--registry".to_string());
+        argv.push(registry.to_string());
+    }
+    argv
+}
+
+/// The token mapping for a registry read, which only forwards a token that is
+/// present: without one cargo falls back to its ambient credential.
+pub(super) fn query_token_injection(credentials: &ReleaseCredentials) -> Option<ForwardEnvAs> {
+    registry_token_injection(credentials, rskit_util::env::get_non_empty)
+        .ok()
+        .flatten()
+}
+
 pub(super) fn parse_cargo_search_versions(package: &str, stdout: &str) -> Vec<Version> {
     stdout
         .lines()
@@ -181,9 +207,20 @@ pub(super) fn parse_cargo_search_versions(package: &str, stdout: &str) -> Vec<Ve
         .collect()
 }
 
+/// Whether the lowercased `cargo publish` output says this very version is
+/// already on the registry: cargo's own pre-upload check or the registry's
+/// rejection of the upload.
+fn is_already_published(output: &str, package: &str, version: &Version) -> bool {
+    let package = package.to_ascii_lowercase();
+    let version = version.to_string().to_ascii_lowercase();
+    output.contains(&format!("crate {package}@{version} already exists"))
+        || output.contains(&format!("version `{version}` is already uploaded"))
+}
+
 fn classify_publish(
     target: &CargoRegistryTarget,
     module: &Module,
+    credentials: &ReleaseCredentials,
     output: &ToolOutcome,
 ) -> AppResult<PublishOutcome> {
     if output.succeeded() {
@@ -191,22 +228,20 @@ fn classify_publish(
     }
 
     let combined = format!("{}\n{}", output.stdout, output.stderr).to_ascii_lowercase();
-    if combined.contains("already uploaded")
-        || combined.contains("already exists")
-        || combined.contains("already been uploaded")
-    {
+    if is_already_published(
+        &combined,
+        &package_name(module),
+        &target.declared_version_required(module)?,
+    ) {
         return Ok(PublishOutcome::AlreadyPublished);
     }
 
-    if combined.contains("429")
-        || combined.contains("rate limit")
-        || combined.contains("too many requests")
-    {
+    if combined.contains("status 429") || combined.contains("429 too many requests") {
         // crates.io applies a stricter cadence to a brand-new crate name than to a new
         // version of an existing one. Treat "no versions on the registry" as a first
         // publish; a failed lookup falls back to the existing-name cadence.
         let is_new_release = target
-            .published_versions(module)
+            .published_versions(module, credentials)
             .is_ok_and(|versions| versions.is_empty());
         let now = SystemTime::now();
         // Prefer crates.io's own authoritative deadline ("try again after <HTTP-date>")
@@ -252,9 +287,13 @@ mod tests {
     use std::sync::Arc;
     use std::time::{Duration, SystemTime};
 
+    use rskit_errors::AppResult;
     use rskit_version::semver::Version;
     use toven_model::{EcosystemId, Module, ModuleRef, RepoPath};
-    use toven_ports::{ForwardEnvAs, ReleaseCredentials};
+    use toven_ports::{
+        Artifact, ForwardEnvAs, PublishOutcome, Publisher, ReleaseCredentials, VersionSource,
+        Visibility,
+    };
     use toven_testkit::doubles::FakeToolRunner;
 
     use super::{
@@ -263,7 +302,7 @@ mod tests {
     };
 
     fn target() -> CargoRegistryTarget {
-        CargoRegistryTarget::new(Arc::new(FakeToolRunner::new()))
+        CargoRegistryTarget::new(Arc::new(FakeToolRunner::new()), "/repo")
     }
 
     fn module() -> Module {
@@ -271,6 +310,86 @@ mod tests {
             ModuleRef::new(EcosystemId::new("rust").expect("ecosystem"), "core").expect("module"),
             RepoPath::new("crates/core").expect("path"),
         )
+    }
+
+    /// Publish a `core@1.2.3` crate whose `cargo publish` exits 101 with `stderr`.
+    fn publish_failing_with(stderr: &str) -> (AppResult<PublishOutcome>, FakeToolRunner) {
+        let workspace = toven_testkit::TestWorkspace::new("rust-publish-classify");
+        let manifest = workspace.path().join("crates/core/Cargo.toml");
+        std::fs::create_dir_all(manifest.parent().expect("parent")).expect("dirs");
+        std::fs::write(
+            &manifest,
+            "[package]\nname = \"core\"\nversion = \"1.2.3\"\n",
+        )
+        .expect("manifest");
+        let runner = FakeToolRunner::new()
+            .with_exit_code(Some(101))
+            .with_stderr(stderr);
+        let mut module = module();
+        module.manifest = Some(RepoPath::new("crates/core/Cargo.toml").expect("path"));
+        let outcome = CargoRegistryTarget::new(Arc::new(runner.clone()), workspace.path()).publish(
+            &module,
+            &Artifact::new("core.crate"),
+            &ReleaseCredentials::new(None, Some("crates-io".to_string())),
+            Visibility::Public,
+        );
+        (outcome, runner)
+    }
+
+    #[test]
+    fn only_a_rejection_of_this_version_is_already_published() {
+        for published in [
+            "error: crate core@1.2.3 already exists on crates.io index",
+            "the remote server responded with an error: crate version `1.2.3` is already uploaded",
+        ] {
+            let (outcome, _) = publish_failing_with(published);
+            assert_eq!(
+                outcome.expect("classified"),
+                PublishOutcome::AlreadyPublished
+            );
+        }
+
+        for failure in [
+            "error: failed to create directory `target/package`: File already exists (os error 17)",
+            "error: could not compile `core` (lib) due to 429 previous errors",
+            "error: `rate limit` is not a member of this workspace",
+        ] {
+            let (outcome, _) = publish_failing_with(failure);
+            assert!(outcome.is_err(), "{failure}: {outcome:?}");
+        }
+    }
+
+    #[test]
+    fn published_versions_query_the_configured_registry() {
+        let runner = FakeToolRunner::new().with_stdout("core = \"1.4.2\"\n");
+        let target = CargoRegistryTarget::new(Arc::new(runner.clone()), "/repo");
+
+        let versions = target
+            .published_versions(
+                &module(),
+                &ReleaseCredentials::new(None, Some("my-corp".into())),
+            )
+            .expect("versions");
+
+        assert_eq!(versions, vec![Version::new(1, 4, 2)]);
+        assert_eq!(
+            runner.requests()[0].argv[1..],
+            ["search", "core", "--limit", "1", "--registry", "my-corp"]
+        );
+        assert!(
+            target
+                .published_versions(&module(), &ReleaseCredentials::default())
+                .expect("unpublished module")
+                .is_empty()
+        );
+        assert_eq!(runner.requests().len(), 1);
+    }
+
+    #[test]
+    fn publish_gets_time_to_build_and_wait_for_the_index() {
+        let (_, runner) = publish_failing_with("error: failed");
+
+        assert!(runner.requests()[0].timeout >= Some(Duration::from_mins(15)));
     }
 
     #[test]

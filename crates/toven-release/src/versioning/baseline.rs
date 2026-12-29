@@ -11,7 +11,7 @@
 use rskit_errors::{AppError, AppResult, ErrorCode};
 use rskit_version::semver::Version;
 use toven_model::Module;
-use toven_ports::{Oid, TagRef, TagScheme, VcsReader, VersionSource};
+use toven_ports::{Oid, ReleaseCredentials, TagRef, TagScheme, VcsReader, VersionSource};
 
 use toven_semver::latest_matching;
 use toven_version::{BaselineSource, ReleaseBaseline, resolve_baseline as decide_baseline};
@@ -34,14 +34,16 @@ const MAX_MANIFEST_BYTES: u64 = 4 * 1024 * 1024;
 ///
 /// # Errors
 /// Propagates a typed VCS failure from reading a module's manifest at the
-/// umbrella tag commit, or a manifest-parse failure from the adapter. Registry
-/// failures downgrade to an empty published set rather than propagate.
+/// umbrella tag commit, a manifest-parse failure from the adapter, or a failed
+/// registry lookup: planning against an unknown published set could re-release
+/// a published version, so an unreachable registry needs an offline run.
 #[allow(clippy::redundant_pub_crate)]
 pub(crate) fn resolve_baseline(
     module: &Module,
     source: &BaselineSource,
     reader: &dyn VcsReader,
     version_source: &dyn VersionSource,
+    registry: &ReleaseCredentials,
     tags: &[TagRef],
 ) -> AppResult<ReleaseBaseline> {
     let module_version_at_ref = umbrella_scheme(source)
@@ -51,9 +53,7 @@ pub(crate) fn resolve_baseline(
         .transpose()?
         .flatten();
     let published = if references_registry(source) {
-        version_source
-            .published_versions(module)
-            .unwrap_or_default()
+        version_source.published_versions(module, registry)?
     } else {
         Vec::new()
     };
@@ -120,8 +120,18 @@ mod tests {
     use toven_ports::{Oid, TagRef, TagScheme};
     use toven_testkit::{FakeReleaseTarget, FakeVcsReader};
 
-    use super::resolve_baseline;
     use crate::BaselineSource;
+
+    fn resolve_baseline(
+        module: &Module,
+        source: &BaselineSource,
+        reader: &FakeVcsReader,
+        version_source: &FakeReleaseTarget,
+        tags: &[TagRef],
+    ) -> rskit_errors::AppResult<toven_version::ReleaseBaseline> {
+        let registry = toven_ports::ReleaseCredentials::new(None, Some("crates-io".to_string()));
+        super::resolve_baseline(module, source, reader, version_source, &registry, tags)
+    }
 
     fn module(name: &str, root: &str) -> Module {
         Module::new(
@@ -292,9 +302,9 @@ mod tests {
     }
 
     #[test]
-    fn registry_lookup_failure_downgrades_to_the_tag_anchor() {
-        // A registry outage must not abort: the baseline downgrades to the diff
-        // tag anchor (version and commit) and still resolves.
+    fn registry_lookup_failure_fails_the_baseline() {
+        // An unknown published set must not be read as "nothing published": the
+        // plan could re-release a version the registry already has.
         let module = module("core", "crates/core");
         let source =
             BaselineSource::registry(BaselineSource::umbrella_tag(TagScheme::new("v", "")));
@@ -302,12 +312,10 @@ mod tests {
         let tags = vec![tag("v1.1.0", "umbrella")];
 
         let reader = FakeVcsReader::new();
-        let baseline =
-            resolve_baseline(&module, &source, &reader, &version_source, &tags).expect("resolve");
+        let error = resolve_baseline(&module, &source, &reader, &version_source, &tags)
+            .expect_err("registry failure propagates");
 
-        assert_eq!(baseline.version, Some(Version::new(1, 1, 0)));
-        assert_eq!(baseline.target.as_ref().map(Oid::as_str), Some("umbrella"));
-        assert!(!baseline.is_initial());
+        assert!(error.to_string().contains("registry offline"));
     }
 
     #[test]

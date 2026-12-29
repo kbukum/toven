@@ -51,10 +51,12 @@ impl ConfiguredAdapter for RustAdapter {
 
     fn release_target(
         &self,
+        project_root: &std::path::Path,
         _reader: &dyn toven_ports::VcsReader,
     ) -> AppResult<Option<Box<dyn ReleaseAdapter>>> {
         Ok(Some(Box::new(CargoRegistryTarget::new(
             self.runner.clone(),
+            project_root,
         ))))
     }
 

@@ -1,8 +1,8 @@
 //! Behavioral tests for the crates.io release target's version I/O and manifest
-//! mutation. The target resolves a module's repo-relative manifest against the
-//! process working directory, so these tests pin the working directory to a
-//! materialized sample repo via a `CurrentDirGuard` — which serializes the
-//! process-wide change and restores the previous directory on drop.
+//! mutation. The target resolves a module's repo-relative manifest against its
+//! project root; these tests pin the working directory to a materialized sample
+//! repo via a `CurrentDirGuard` (which serializes the process-wide change and
+//! restores it on drop) and build the target for that directory.
 
 use std::sync::Arc;
 
@@ -14,7 +14,8 @@ use toven_rust::CargoRegistryTarget;
 use toven_testkit::{CurrentDirGuard, SampleRepo};
 
 fn target() -> CargoRegistryTarget {
-    CargoRegistryTarget::new(Arc::new(ProcessToolRunner::new()))
+    let root = std::env::current_dir().expect("sample repo cwd");
+    CargoRegistryTarget::new(Arc::new(ProcessToolRunner::new()), root)
 }
 
 fn app_module() -> Module {
@@ -248,6 +249,57 @@ fn package_builds_a_publishable_artifact() {
     // The implementation honors `CARGO_TARGET_DIR` / `build.target-dir`, so only
     // the target-dir-relative suffix is invariant — not the `target/` segment.
     assert!(artifact.path.ends_with("package/app-0.1.0.crate"));
+}
+
+#[test]
+fn interdependent_unpublished_crates_package_as_one_set() {
+    let workspace = toven_testkit::TestWorkspace::new("rust-package-set");
+    let write = |path: &str, contents: &str| {
+        let path = workspace.path().join(path);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("dirs");
+        std::fs::write(path, contents).expect("write");
+    };
+    write(
+        "Cargo.toml",
+        "[workspace]\nresolver = \"2\"\nmembers = [\"crates/base\", \"crates/top\"]\n",
+    );
+    let manifest = |name: &str, deps: &str| {
+        format!(
+            "[package]\nname = \"toven-set-{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\
+             description = \"fixture\"\nlicense = \"MIT\"\n\n[dependencies]\n{deps}"
+        )
+    };
+    write("crates/base/Cargo.toml", &manifest("base", ""));
+    write("crates/base/src/lib.rs", "");
+    write(
+        "crates/top/Cargo.toml",
+        &manifest(
+            "top",
+            "toven-set-base = { path = \"../base\", version = \"0.1.0\" }\n",
+        ),
+    );
+    write("crates/top/src/lib.rs", "");
+
+    let package = |name: &str| {
+        let mut module = member_module(name);
+        module.package = Some(format!("toven-set-{name}"));
+        module
+    };
+    let target = CargoRegistryTarget::new(Arc::new(ProcessToolRunner::new()), workspace.path());
+    let (base, top) = (package("base"), package("top"));
+
+    let artifacts = target
+        .package_set(&[&base, &top])
+        .expect("interdependent crates package together");
+
+    let names: Vec<_> = artifacts
+        .iter()
+        .map(|artifact| artifact.path.file_name().expect("file").to_owned())
+        .collect();
+    assert_eq!(
+        names,
+        ["toven-set-base-0.1.0.crate", "toven-set-top-0.1.0.crate"]
+    );
 }
 
 #[test]

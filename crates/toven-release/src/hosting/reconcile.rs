@@ -86,7 +86,7 @@ pub(crate) fn plan_reconcile_releases(
             continue;
         };
 
-        let published = target.published_versions(module)?;
+        let published = target.published_versions(module, &resolved.registry_credentials())?;
         let Some(version) = published.iter().max().cloned() else {
             continue;
         };

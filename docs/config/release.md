@@ -469,7 +469,7 @@ An umbrella-anchored default is only applied when the train declares exactly one
 
 ### Registry-failure downgrade
 
-A `registry` or `registry+umbrella` baseline consults the ecosystem registry only to raise the idempotency anchor. With `offline = true` or `--offline`, planning skips the lookup and uses the own-tag or umbrella-tag anchor. If an online lookup fails, change detection falls back to the same tag anchor so a transient registry problem does not block the plan.
+A `registry` or `registry+umbrella` baseline consults the module's `release.registry` to raise the idempotency anchor. A module without a registry has no published versions to look up. With `offline = true` or `--offline`, planning skips the lookup and uses the own-tag or umbrella-tag anchor. If an online lookup fails, planning fails rather than risk re-releasing a published version; rerun with `--offline` to plan from the tags alone.
 
 ### Overriding the defaults
 

@@ -36,7 +36,7 @@ pub(crate) fn release_targets(
                     ),
                 )
             })?;
-        if let Some(target) = adapter.release_target(reader)? {
+        if let Some(target) = adapter.release_target(context.project_root.as_path(), reader)? {
             targets.insert((member.cloned(), ecosystem.clone()), target);
         }
     }

@@ -171,7 +171,7 @@ fn module_status(inputs: &StatusInputs, module: &StatusModule) -> AppResult<Rele
     let published = if resolved.offline || !resolved.publication.publishes_to_registry() {
         Vec::new()
     } else {
-        target.published_versions(&module.module)?
+        target.published_versions(&module.module, &resolved.registry_credentials())?
     };
     let scheme = target.tag_scheme(&module.module, resolved.tag_format.as_deref())?;
     let latest = inputs

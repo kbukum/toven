@@ -40,10 +40,10 @@ impl CargoRegistryTarget {
 
 impl SbomProducer for CargoRegistryTarget {
     fn sbom(&self, module: &Module, out_dir: &Path) -> AppResult<Option<Artifact>> {
-        let manifest = Self::manifest_path(module)?;
+        let manifest = self.manifest_path(module)?;
         create_all(out_dir)?;
         let stem = package_name(module);
-        let output = self.cargo(Self::working_root()?, sbom_argv(&manifest, &stem))?;
+        let output = self.cargo(self.working_root(), sbom_argv(&manifest, &stem))?;
         output.require_success("sbom tool `cargo`")?;
         // `cargo cyclonedx` ignores the process working directory and writes its
         // output next to the manifest; the filename suffix is version-specific (0.5.x

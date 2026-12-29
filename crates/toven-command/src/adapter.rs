@@ -132,6 +132,7 @@ impl ConfiguredAdapter for CommandAdapter {
 
     fn release_target(
         &self,
+        _project_root: &std::path::Path,
         _reader: &dyn toven_ports::VcsReader,
     ) -> AppResult<Option<Box<dyn ReleaseAdapter>>> {
         Ok(None)
@@ -365,6 +366,11 @@ mod tests {
     fn never_offers_a_release_target() {
         let adapter = CommandAdapter::new(CommandConfig::default());
         let reader = toven_testkit::doubles::FakeVcsReader::new();
-        assert!(adapter.release_target(&reader).expect("ok").is_none());
+        assert!(
+            adapter
+                .release_target(std::path::Path::new("/repo"), &reader)
+                .expect("ok")
+                .is_none()
+        );
     }
 }

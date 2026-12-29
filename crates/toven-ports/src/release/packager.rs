@@ -15,4 +15,14 @@ use super::Artifact;
 pub trait Packager {
     /// Build and verify the publishable artifact.
     fn package(&self, module: &Module) -> AppResult<Artifact>;
+
+    /// Build and verify every module of one release together, returning the
+    /// artifacts in the order of `modules`.
+    ///
+    /// An ecosystem whose packaging verifies a module against its siblings
+    /// overrides this so modules that depend on each other's unpublished
+    /// versions can be packaged before any of them is published.
+    fn package_set(&self, modules: &[&Module]) -> AppResult<Vec<Artifact>> {
+        modules.iter().map(|module| self.package(module)).collect()
+    }
 }

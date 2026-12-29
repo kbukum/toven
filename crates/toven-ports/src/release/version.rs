@@ -4,6 +4,8 @@ use rskit_errors::{AppError, AppResult};
 use rskit_version::semver::Version;
 use toven_model::Module;
 
+use super::ReleaseCredentials;
+
 /// Read a module's declared and published versions.
 ///
 /// The version I/O sliver of the release seam: the engine owns the bump plan,
@@ -56,8 +58,14 @@ pub trait VersionSource {
         })
     }
 
-    /// Query the registry for the versions it already reports as published —
-    /// the publish loop's idempotency pre-skip and the tag seed.
+    /// Query the registry `credentials` publish to for the versions it already
+    /// reports as published — the publish loop's idempotency pre-skip and the
+    /// tag seed.
+    ///
+    /// A registry-backed ecosystem queries the configured registry, and reports
+    /// none when `credentials` names no registry (the module is never
+    /// published). A tag-backed ecosystem reads its release tags and ignores
+    /// `credentials`.
     ///
     /// Best-effort by contract: an ecosystem whose registry CLI exposes only
     /// the latest published version may return just that one rather than the
@@ -65,7 +73,14 @@ pub trait VersionSource {
     /// and let the registry decide", with
     /// [`PublishOutcome::AlreadyPublished`](super::PublishOutcome::AlreadyPublished)
     /// as the authoritative idempotency backstop.
-    fn published_versions(&self, module: &Module) -> AppResult<Vec<Version>>;
+    ///
+    /// # Errors
+    /// A failed lookup is an error, never an empty set.
+    fn published_versions(
+        &self,
+        module: &Module,
+        credentials: &ReleaseCredentials,
+    ) -> AppResult<Vec<Version>>;
 
     /// Parse a module's declared version from raw manifest **contents**, or
     /// `None` when these contents alone do not determine one (no version field,
