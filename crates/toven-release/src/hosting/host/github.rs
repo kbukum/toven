@@ -203,6 +203,9 @@ fn create_argv(release: &HostedRelease) -> Vec<String> {
         release.title.clone(),
         "--notes-file".to_string(),
         "-".to_string(),
+        // The tag must already be on the forge; `gh` would otherwise create it
+        // from the default branch.
+        "--verify-tag".to_string(),
     ];
     if release.draft {
         argv.push("--draft".to_string());
@@ -460,6 +463,8 @@ mod tests {
         assert!(argv.iter().all(|arg| arg != "the notes"));
         // No token or shell string ever appears on the command line.
         assert!(argv.iter().all(|arg| !arg.contains("token")));
+        // Without it `gh` would create a missing tag from the default branch.
+        assert!(argv.iter().any(|arg| arg == "--verify-tag"));
     }
 
     #[test]

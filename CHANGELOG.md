@@ -19,6 +19,7 @@ All notable changes to Toven are documented here. The format is based on [Keep a
 - A mistyped task name now gets one suggestion. When a near-miss task exists, the competing "If you meant the built-in" hint is no longer added.
 - Running Toven from a git hook no longer lets an inherited `GIT_DIR` redirect its own git commands. Revisions and ignore rules are read through libgit2, and tag signing, member checkout, and release rollback, which run the git CLI, refuse to start while git repository variables are set.
 - A persistent task that nothing depends on now keeps running until it exits or you stop the run, instead of being killed as soon as it was ready. A persistent process that crashes on its own fails the run instead of being reported as torn down. **Breaking:** `--watch` rejects such a task.
+- Rerunning `release publish` or `release tag` after a failed tag, push, or publish now finishes that release from the versions tagged at `HEAD`, instead of finding nothing to do. The resume pushes the tags even when they exist only locally, and `gh release create` uses `--verify-tag`, so a hosted Release is never cut from the default branch. A tag on another commit now fails closed. **Breaking:** the unused `toven_release::release_apply` entry point is removed.
 - An internal runner error now cancels the units still running beside it before returning, instead of leaving them to finish.
 
 ### Security

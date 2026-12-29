@@ -73,9 +73,8 @@ pub(crate) fn release_apply_by_member(
         // Immutable-tag preflight: a partial tag overlap fails closed before any
         // member mutates; an all-tags-exist member resumes.
         let preflight = apply::preflight_tags(&shard.plan, &module_by_ref, repo.reader())?;
-        if matches!(preflight, apply::TagPreflight::Fresh) {
-            apply::preflight_tag_signers(&shard.plan, repo.writer())?;
-        }
+        // A resume may still cut the tags an interrupted run never created.
+        apply::preflight_tag_signers(&shard.plan, repo.writer())?;
         modes.push(ShardApply::Toven(preflight));
     }
     if modes
@@ -92,12 +91,9 @@ pub(crate) fn release_apply_by_member(
         match mode {
             // Neither a maintainer-owned member nor an already-tagged
             // (`Resume`) member mutates: both only package the versions the
-            // registry still lacks to feed the shared publish tail — no manifest
-            // mutation, commit, tag, or push. A maintainer-owned member's
-            // manifest already carries the released version and its tags already
-            // exist as a human-created input; a `Resume` member's commit, tags,
-            // and push already exist on the remote from a prior attempt (a
-            // fully-published member packages nothing).
+            // registry still lacks to feed the shared publish tail. A
+            // maintainer-owned member's tags are a human-created input; a
+            // `Resume` member's refs are completed after the commits below.
             ShardApply::Maintainer | ShardApply::Toven(apply::TagPreflight::Resume) => {
                 match package_member_shard(shard, &module_by_ref, targets, repos, &mut stats) {
                     Ok(member_artifacts) => artifacts.extend(member_artifacts),
@@ -133,6 +129,13 @@ pub(crate) fn release_apply_by_member(
         artifacts.extend(member_artifacts);
     }
 
+    // Resumed members skip the mutation and commit but still cut any missing
+    // tag and push: both are no-ops for refs already in place.
+    for ((shard, settings), mode) in shards.iter().zip(&settings).zip(&modes) {
+        if matches!(mode, ShardApply::Toven(apply::TagPreflight::Resume)) {
+            resume_member_refs(shard, &module_by_ref, repos, options, settings, &mut stats)?;
+        }
+    }
     if options.publish {
         let items = apply::publish_items(plan, &module_by_ref, targets, &artifacts)?;
         publish::run(&items, options.retry_budget, &mut stats).map_err(|error| {
@@ -174,11 +177,55 @@ fn prepare_member_shard(
         .map_err(|error| apply::restore_or_precommit_error(repo.writer(), "prepare", error))
 }
 
+/// Complete an interrupted member's refs: tag `HEAD` with any planned tag not
+/// created yet, then push the release refs.
+fn resume_member_refs(
+    shard: &MemberReleaseShard,
+    module_by_ref: &BTreeMap<ModuleKey, &Module>,
+    repos: &MemberReleaseRepos<'_>,
+    options: &ReleaseApplyOptions,
+    settings: &apply::RepoReleaseSettings,
+    stats: &mut ReleaseStats,
+) -> AppResult<()> {
+    let repo = repo_for(repos, shard.member.as_ref())?;
+    let head = repo.reader().rev_parse("HEAD")?;
+    let existing = repo
+        .reader()
+        .list_tags(None)?
+        .into_iter()
+        .map(|tag| tag.name)
+        .collect();
+    let committed = "the release commit and tags were already created";
+    apply::tag_releases(
+        &shard.plan,
+        module_by_ref,
+        repo.writer(),
+        &head,
+        &existing,
+        stats,
+    )
+    .map_err(|error| apply::forward_recovery_error(committed, "tagging", error))?;
+    if settings.pushes(options) {
+        // A checkout of the release tag has a detached HEAD: the commit is
+        // already on the remote, so only the tags are pushed.
+        let branch = settings
+            .pushes_branch()
+            .then(|| repo.reader().current_branch().ok())
+            .flatten();
+        let refspecs = apply::push_refspecs(&shard.plan, branch.as_deref())?;
+        if !refspecs.is_empty() {
+            repo.writer()
+                .push(settings.remote(), &refspecs)
+                .map_err(|error| apply::forward_recovery_error(committed, "push", error))?;
+        }
+    }
+    Ok(())
+}
+
 /// Package a resumed member's still-publishable versions without mutating its
-/// manifest. The member's release commit, tags, and push already exist and its
-/// manifest already carries the released version, so only packaging is needed to
-/// feed the shared publish tail for a publish interrupted after tag/push; a
-/// fully-published member packages nothing.
+/// manifest. The member's release commit already exists and its manifest
+/// already carries the released version, so only packaging is needed to feed
+/// the shared publish tail; a fully-published member packages nothing.
 fn package_member_shard(
     shard: &MemberReleaseShard,
     module_by_ref: &BTreeMap<ModuleKey, &Module>,
@@ -236,8 +283,15 @@ fn commit_member_shard(
             format!("release tags for member '{name}' were applied to existing commit {anchor}")
         }
     };
-    apply::tag_releases(&shard.plan, module_by_ref, repo.writer(), &commit, stats)
-        .map_err(|error| apply::forward_recovery_error(&committed(), "tagging", error))?;
+    apply::tag_releases(
+        &shard.plan,
+        module_by_ref,
+        repo.writer(),
+        &commit,
+        &std::collections::BTreeSet::new(),
+        stats,
+    )
+    .map_err(|error| apply::forward_recovery_error(&committed(), "tagging", error))?;
     if settings.pushes(options) {
         // Every push-phase step — resolving the branch (only when the branch
         // itself is pushed, so a tags-only push never needs one), computing

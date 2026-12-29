@@ -37,7 +37,7 @@ pub use artifacts::{
     release_image, release_package, release_provenance, release_sbom, release_sign, release_verify,
     sbom_operation, sign_operation, verify_operation,
 };
-pub use execution::{ReleaseApplyOptions, release_apply};
+pub use execution::ReleaseApplyOptions;
 pub use hosting::{
     DelegatedPhaseMode, GithubReleaseHost, GitlabReleaseHost, delegated_request,
     run_delegated_preview,

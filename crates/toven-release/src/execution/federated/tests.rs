@@ -224,14 +224,18 @@ fn an_all_member_tags_exist_release_resumes_without_git_mutation() {
     let plan = ReleasePlan::new(BumpPolicy::SemverCascade, vec![core_entry, gateway_entry]);
     let modules = vec![module("core", "shared"), module("gateway", "api")];
     let target = FakeReleaseTarget::new();
-    let core_reader = FakeVcsReader::new().with_tags(vec![toven_ports::TagRef::new(
-        "rust/shared@0.1.1",
-        toven_ports::Oid::new("deadbee"),
-    )]);
-    let gateway_reader = FakeVcsReader::new().with_tags(vec![toven_ports::TagRef::new(
-        "rust/api@0.1.1",
-        toven_ports::Oid::new("cafef00d"),
-    )]);
+    let core_reader = FakeVcsReader::new()
+        .with_rev_parse("deadbee")
+        .with_tags(vec![toven_ports::TagRef::new(
+            "rust/shared@0.1.1",
+            toven_ports::Oid::new("deadbee"),
+        )]);
+    let gateway_reader = FakeVcsReader::new()
+        .with_rev_parse("cafef00d")
+        .with_tags(vec![toven_ports::TagRef::new(
+            "rust/api@0.1.1",
+            toven_ports::Oid::new("cafef00d"),
+        )]);
     let core_writer = FakeVcsWriter::new();
     let gateway_writer = FakeVcsWriter::new();
     let repos = MemberReleaseRepos::new(vec![
@@ -255,18 +259,25 @@ fn an_all_member_tags_exist_release_resumes_without_git_mutation() {
         &targets(&target),
         &repos,
         &mut RecordingReporter::new(),
-        &ReleaseApplyOptions::default(),
+        &ReleaseApplyOptions {
+            no_push: false,
+            ..ReleaseApplyOptions::default()
+        },
     )
     .expect("an already-tagged federation resumes rather than failing closed");
 
     assert!(stats.resumed, "the run is marked resumed");
     assert_eq!(stats.tagged_modules, 0);
-    assert!(
-        core_writer.writes().is_empty() && gateway_writer.writes().is_empty(),
-        "no member may commit/tag/push on resume: core={:?} gateway={:?}",
-        core_writer.writes(),
-        gateway_writer.writes()
-    );
+    for writer in [&core_writer, &gateway_writer] {
+        assert!(
+            matches!(
+                writer.writes().as_slice(),
+                [toven_testkit::VcsWrite::Push { .. }]
+            ),
+            "a resume only pushes the existing refs: {:?}",
+            writer.writes()
+        );
+    }
     assert!(
         !target.calls().iter().any(|call| matches!(
             call,

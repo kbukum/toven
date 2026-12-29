@@ -226,3 +226,23 @@ fn reader_set_dedups_two_workspaces_under_one_repo() {
     assert!(prefixes.contains(&PathBuf::from("apps/web")));
     assert!(prefixes.contains(&PathBuf::from("apps/api")));
 }
+
+#[test]
+fn pushing_refs_already_on_the_remote_succeeds() {
+    // A resumed release pushes its refs again.
+    let ws = TestWorkspace::new("vcs-repush");
+    let remote = TestWorkspace::new("vcs-repush-remote");
+    assert_ok(GitScenario::init_bare(remote.path()));
+    let scenario = assert_ok(GitScenario::init(ws.path()));
+    assert_ok(scenario.commit_file("src/lib.rs", "fn a() {}\n", "c1"));
+    assert_ok(scenario.tag("v1.0.0", "release"));
+    assert_ok(scenario.add_remote("origin", remote.path()));
+    let vcs = assert_ok(RskitGitVcs::open(ws.path()));
+    let refs = [
+        "refs/heads/main".to_string(),
+        "refs/tags/v1.0.0".to_string(),
+    ];
+
+    assert_ok(vcs.push("origin", &refs));
+    assert_ok(vcs.push("origin", &refs));
+}

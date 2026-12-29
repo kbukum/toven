@@ -11,7 +11,6 @@
 
 mod guards;
 mod options;
-mod orchestration;
 mod preflight;
 mod staging;
 mod tagging;
@@ -25,12 +24,9 @@ pub(crate) use guards::{
 pub use options::ReleaseApplyOptions;
 #[allow(clippy::redundant_pub_crate)]
 pub(crate) use options::{RepoReleaseSettings, reconcile_repo_settings};
-pub use orchestration::release_apply;
-#[allow(clippy::redundant_pub_crate)]
-pub(crate) use orchestration::verify_maintainer_tags;
 #[allow(clippy::redundant_pub_crate)]
 pub(crate) use preflight::{
-    TagPreflight, preflight_tag_signers, preflight_tags, preflight_targets,
+    TagPreflight, preflight_tag_signers, preflight_tags, preflight_targets, verify_maintainer_tags,
 };
 #[allow(clippy::redundant_pub_crate)]
 pub(crate) use staging::{

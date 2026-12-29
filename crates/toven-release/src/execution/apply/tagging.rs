@@ -45,13 +45,15 @@ pub(super) fn entry_tag_selected(entry: &crate::ReleaseEntry) -> bool {
     })
 }
 
-/// Create every planned release tag against the release commit.
+/// Create every planned release tag against the release commit, skipping the
+/// ones in `existing`.
 #[allow(clippy::redundant_pub_crate)]
 pub(crate) fn tag_releases(
     plan: &ReleasePlan,
     module_by_ref: &BTreeMap<ModuleKey, &Module>,
     writer: &dyn VcsWriter,
     commit: &toven_ports::Oid,
+    existing: &BTreeSet<String>,
     stats: &mut ReleaseStats,
 ) -> AppResult<()> {
     let mut created = BTreeSet::new();
@@ -68,7 +70,7 @@ pub(crate) fn tag_releases(
             // tag (`tag_format = "v{version}"`): that is one release train,
             // created once, not one tag per module. The hosted-release phase
             // collapses the same modules onto one hosted Release identically.
-            if !created.insert(name.to_string()) {
+            if existing.contains(name) || !created.insert(name.to_string()) {
                 continue;
             }
             let module = module_for(module_by_ref, &entry.module)?;
