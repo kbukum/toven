@@ -3,6 +3,8 @@
 //! [`CommandTemplate`].
 
 mod command;
+#[cfg(test)]
+mod properties;
 mod release;
 mod release_var;
 mod var;

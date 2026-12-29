@@ -18,6 +18,9 @@ color = "auto"
 # `cargo run` offline by default so a fixture's `go` line never triggers a
 # toolchain download; an exported GOTOOLCHAIN still wins (no `force`).
 GOTOOLCHAIN = "local"
+# Property tests run a fixed case sequence so CI and local runs agree; export
+# another value to explore new inputs.
+PROPTEST_RNG_SEED = "20260725"
 
 [alias]
 # Convenience aliases mirroring the Makefile gate.
