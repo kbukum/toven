@@ -75,8 +75,8 @@ A project can add its own health checks under `[doctor.checks.<id>]`. Each check
 
 ```toml
 [doctor.checks.packs]
-path = "target/plainworks/REVISION"
-fix = "make web-deps"
+path = "target/vendor/REVISION"
+fix = "make vendor"
 
 [doctor.checks.node]
 argv = ["node", "--version"]

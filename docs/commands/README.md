@@ -59,13 +59,13 @@ toven --config path/to/toven.toml modules
 For a bare task command, Toven consumes recognized options right after the task name, in the same forms `toven run` accepts. The first unrecognized token starts task argv passthrough.
 
 ```bash
-toven test --module rust:core --nocapture
+toven test --module rust:core --release
 ```
 
-Here `--module rust:core` belongs to Toven. `--nocapture` belongs to the configured test command. Use `--` when a task flag collides with a Toven flag.
+Here `--module rust:core` belongs to Toven. `--release` belongs to the configured test command. Use `--` when a task flag collides with a Toven flag.
 
 ```bash
-toven test -- --dry-run
+toven test -- --jobs 2
 ```
 
 See [task argument parsing](run.md#pass-task-arguments).
