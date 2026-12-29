@@ -1,12 +1,11 @@
-# A runlab-shaped repository: a Go service, two independent Bun roots, and a
+# A polyglot web repository: a Go service, two independent Bun roots, and a
 # `proto` command module under one toven.toml. `web` reaches `gen/ts` through a
 # tsconfig path alias, and `gen/ts` is generated from `proto`; overlays record
 # both edges that native metadata cannot express. `web` installs a packed
-# plainworks tarball through a `file:` range, so the tarball is a cache input of
-# every `web` task. runlab packs it into `target/`; the fixture keeps it in
-# `vendor/` because this repository ignores `target/`. The js tasks replace
-# runlab's `sh -c "cd web && bun run …"` command tasks, with stand-in argv so
-# scenarios need no package manager.
+# vendored package through a `file:` range, so the tarball is a cache input of
+# every `web` task. A real repository would pack it into `target/`; the fixture
+# keeps it in `vendor/` because this repository ignores `target/`. The js tasks
+# use stand-in argv so scenarios need no package manager.
 [project]
 name = "web-stack-polyglot"
 
@@ -60,13 +59,13 @@ argv = ["echo", "test {module.name}"]
 fan_out = "per-module"
 requires = ["script:test"]
 
-# Stands in for `make web-deps` repacking a changed plainworks checkout.
+# Stands in for a task that repacks the vendored package.
 [ecosystems.js.tasks.repack]
 argv = ["sh", "-c", "echo repacked >> {project.root}/vendor/plainworks/std.tgz"]
 cacheable = false
 fan_out = "per-module"
 requires = ["script:build"]
 
-# runlab's `make verify`, with its web and gen/ts gates as js tasks.
+# A full verify gate, with the web and gen/ts gates as js tasks.
 [sets.verify]
 tasks = ["build", "lint", "check", "typecheck", "test"]

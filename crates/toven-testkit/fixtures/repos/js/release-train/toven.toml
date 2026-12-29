@@ -1,4 +1,4 @@
-# A plainworks-shaped npm workspace for release scenarios: `ui -> core`,
+# An npm workspace for release scenarios: `ui -> core`,
 # `cli -> ui (workspace:^), core (~)`, and a private `docs` site. Private
 # packages stay out of the release by default; `docs` opts in below, so it is
 # versioned and tagged but never published. No lockfile, so scenarios need no
