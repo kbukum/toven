@@ -46,10 +46,10 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Install cargo-cyclonedx
-        # Version-pinned but not `--locked`: cargo-cyclonedx 0.5.9's own
-        # lockfile pins a yanked `xml-rs`, so `--locked` warns and can fail;
-        # resolving fresh picks the current non-yanked patch.
-        run: cargo install cargo-cyclonedx --version 0.5.9
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-cyclonedx@0.5.9
+          fallback: none
 
       - name: Preview release plan, readiness, SBOM, and dependency graphs
         run: make release-plan
@@ -171,11 +171,13 @@ jobs:
           rustup toolchain install "${RUST_VERSION}" --profile minimal
           rustup override set "${RUST_VERSION}"
 
+      # This job holds the signing token, so its tools come from
+      # checksum-verified release binaries, never a source build.
       - name: Install cargo-cyclonedx
-        # Version-pinned but not `--locked`: cargo-cyclonedx 0.5.9's own
-        # lockfile pins a yanked `xml-rs`, so `--locked` warns and can fail;
-        # resolving fresh picks the current non-yanked patch.
-        run: cargo install cargo-cyclonedx --version 0.5.9
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-cyclonedx@0.5.9
+          fallback: none
 
       - name: Download every packaged archive
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

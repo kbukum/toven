@@ -52,6 +52,14 @@ repos:
         types: [markdown]
         exclude: ^crates/toven-testkit/fixtures/
 
+      # CI installs tools unlocked only through checksum-verified release
+      # binaries, so no unpinned dependency ever builds in a workflow.
+      - id: locked-cargo-install
+        name: Forbid unlocked cargo install in workflows
+        language: pygrep
+        entry: 'cargo install (?!.*--locked)'
+        files: ^\.github/(workflows|actions)/
+
       # Every hook that runs tests clears the repository variables git exports to
       # hooks, so test repositories cannot rewrite this one.
       - id: agent-guard-test

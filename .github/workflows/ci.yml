@@ -91,7 +91,8 @@ jobs:
       - name: Install task-graph tooling
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: cargo-nextest@0.9.152,ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1
+          tool: cargo-nextest@0.9.152,ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1,cargo-cyclonedx@0.5.9
+          fallback: none
 
       - name: Show tool versions
         run: |
@@ -104,12 +105,6 @@ jobs:
 
       - name: Install cargo-deny
         run: cargo install cargo-deny --locked --version 0.19.0
-
-      - name: Install cargo-cyclonedx
-        # Version-pinned but not `--locked`: cargo-cyclonedx 0.5.9's own
-        # lockfile pins a yanked `xml-rs`, so `--locked` warns and can fail;
-        # resolving fresh picks the current non-yanked patch.
-        run: cargo install cargo-cyclonedx --version 0.5.9
 
       # `doctor` is the single source of truth for required tooling: fail fast
       # with the aggregated missing-tool report before the gate runs, so a
@@ -256,15 +251,13 @@ jobs:
       - name: Install cargo-llvm-cov
         run: cargo install cargo-llvm-cov --locked --version 0.8.5
 
-      # The rust publish-train golden scenarios shell out to the plugin.
-      - name: Install cargo-cyclonedx
-        # Version-pinned but not `--locked`; see the `rust` job.
-        run: cargo install cargo-cyclonedx --version 0.5.9
-
+      # The rust publish-train golden scenarios shell out to the cyclonedx
+      # plugin.
       - name: Install task-graph tooling
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1
+          tool: ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1,cargo-cyclonedx@0.5.9
+          fallback: none
 
       - name: Doctor (required-tool gate)
         run: make doctor
@@ -342,8 +335,10 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Install cargo-cyclonedx
-        # Version-pinned but not `--locked`; see the `rust` job.
-        run: cargo install cargo-cyclonedx --version 0.5.9
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-cyclonedx@0.5.9
+          fallback: none
 
       - name: Preview release plan, readiness, SBOM, and dependency graphs
         run: make release-plan
