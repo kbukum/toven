@@ -76,7 +76,11 @@ jobs:
       - name: Install gate tooling
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: cargo-nextest@0.9.152,cargo-llvm-cov@0.8.5,cargo-audit@0.23.0,ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1,cargo-cyclonedx@0.5.9
+          tool: cargo-nextest@0.9.152,cargo-llvm-cov@0.8.5,cargo-audit@0.23.0,ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1
+      - name: Install cargo-cyclonedx
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-cyclonedx@0.5.9
           fallback: none
       - name: Install cargo-deny
         run: cargo install cargo-deny --locked --version 0.19.0

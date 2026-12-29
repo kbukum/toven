@@ -91,7 +91,14 @@ jobs:
       - name: Install task-graph tooling
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: cargo-nextest@0.9.152,ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1,cargo-cyclonedx@0.5.9
+          tool: cargo-nextest@0.9.152,ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1
+
+      # Its own step: `fallback: none` allows only checksum-verified release
+      # binaries, which not every tool above ships.
+      - name: Install cargo-cyclonedx
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-cyclonedx@0.5.9
           fallback: none
 
       - name: Show tool versions
@@ -256,7 +263,12 @@ jobs:
       - name: Install task-graph tooling
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1,cargo-cyclonedx@0.5.9
+          tool: ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1
+
+      - name: Install cargo-cyclonedx
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-cyclonedx@0.5.9
           fallback: none
 
       - name: Doctor (required-tool gate)
