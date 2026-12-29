@@ -8,13 +8,40 @@ use toven_testkit::{FakeReleaseTarget, FakeVcsReader, FakeVcsWriter, ReleaseCall
 
 use super::{
     options::{ReleaseApplyOptions, reconcile_repo_settings},
-    orchestration::release_apply,
     staging::stage_and_commit,
 };
+use crate::execution::federated::release_apply_by_member;
 use crate::{
     BumpPolicy, BumpReason, BumpSource, ChangelogEntry, PushPolicy, ReleaseEntry, ReleasePlan,
+    ReleaseStats,
 };
+use toven_core::federation::member_repo::{MemberReleaseRepo, MemberReleaseRepos};
 use toven_ports::BumpLevel;
+
+/// Apply `plan` to a single-repo project through the engine's apply path.
+fn release_apply(
+    plan: &ReleasePlan,
+    modules: &[Module],
+    targets: &crate::ReleaseTargets,
+    reader: &dyn toven_ports::VcsReader,
+    writer: &dyn toven_ports::VcsWriter,
+    options: &ReleaseApplyOptions,
+) -> rskit_errors::AppResult<ReleaseStats> {
+    let repos = MemberReleaseRepos::new(vec![MemberReleaseRepo::new(
+        None,
+        std::path::PathBuf::from("/repo"),
+        reader,
+        writer,
+    )]);
+    release_apply_by_member(
+        plan,
+        modules,
+        targets,
+        &repos,
+        &mut toven_testkit::RecordingReporter::new(),
+        options,
+    )
+}
 
 fn mref(name: &str) -> ModuleRef {
     ModuleRef::new(EcosystemId::new("rust").unwrap(), name).unwrap()
@@ -841,8 +868,9 @@ fn an_all_tags_exist_release_resumes_without_git_mutation() {
     );
     let target = FakeReleaseTarget::new();
     let writer = FakeVcsWriter::new();
-    let reader =
-        FakeVcsReader::new().with_tags(vec![TagRef::new("rust/core@0.2.0", Oid::new("deadbee"))]);
+    let reader = FakeVcsReader::new()
+        .with_rev_parse("deadbee")
+        .with_tags(vec![TagRef::new("rust/core@0.2.0", Oid::new("deadbee"))]);
 
     let stats = release_apply(
         &plan,
@@ -850,16 +878,16 @@ fn an_all_tags_exist_release_resumes_without_git_mutation() {
         &targets(vec![("core", target.clone())]),
         &reader,
         &writer,
-        &ReleaseApplyOptions::default(),
+        &pushing(),
     )
     .expect("an already-tagged release resumes rather than failing closed");
 
     assert!(stats.resumed, "the run is marked resumed");
     assert_eq!(stats.tagged_modules, 0);
-    assert!(
-        writer.writes().is_empty(),
-        "no commit/tag/push may happen on resume: {:?}",
-        writer.writes()
+    assert_eq!(
+        writer.writes(),
+        vec![tag_push("rust/core@0.2.0")],
+        "only the idempotent push happens on resume"
     );
     assert!(
         !target.calls().iter().any(|call| matches!(
@@ -884,8 +912,9 @@ fn a_resume_publishes_a_version_the_registry_still_lacks() {
     );
     let target = FakeReleaseTarget::new();
     let writer = FakeVcsWriter::new();
-    let reader =
-        FakeVcsReader::new().with_tags(vec![TagRef::new("rust/core@0.2.0", Oid::new("deadbee"))]);
+    let reader = FakeVcsReader::new()
+        .with_rev_parse("deadbee")
+        .with_tags(vec![TagRef::new("rust/core@0.2.0", Oid::new("deadbee"))]);
 
     let stats = release_apply(
         &plan,
@@ -893,7 +922,7 @@ fn a_resume_publishes_a_version_the_registry_still_lacks() {
         &targets(vec![("core", target.clone())]),
         &reader,
         &writer,
-        &ReleaseApplyOptions::default(),
+        &pushing(),
     )
     .expect("a resume completes the interrupted publish");
 
@@ -901,11 +930,7 @@ fn a_resume_publishes_a_version_the_registry_still_lacks() {
     assert_eq!(stats.packaged_artifacts, 1);
     assert_eq!(stats.published_modules, 1);
     assert_eq!(stats.tagged_modules, 0);
-    assert!(
-        writer.writes().is_empty(),
-        "no commit/tag/push may happen on resume: {:?}",
-        writer.writes()
-    );
+    assert_eq!(writer.writes(), vec![tag_push("rust/core@0.2.0")]);
     assert!(
         !target
             .calls()
@@ -941,8 +966,9 @@ fn a_partial_planned_tag_set_is_rejected_before_any_mutation() {
         ],
     );
     let writer = FakeVcsWriter::new();
-    let reader =
-        FakeVcsReader::new().with_tags(vec![TagRef::new("rust/core@0.2.0", Oid::new("deadbee"))]);
+    let reader = FakeVcsReader::new()
+        .with_rev_parse("deadbee")
+        .with_tags(vec![TagRef::new("rust/core@0.2.0", Oid::new("deadbee"))]);
 
     let error = release_apply(
         &plan,
@@ -960,6 +986,82 @@ fn a_partial_planned_tag_set_is_rejected_before_any_mutation() {
     assert!(message.contains("immutable"), "{message}");
     assert!(message.contains("forward-fix"), "{message}");
     assert!(writer.writes().is_empty(), "no VCS write may happen");
+}
+
+fn pushing() -> ReleaseApplyOptions {
+    ReleaseApplyOptions {
+        no_push: false,
+        ..ReleaseApplyOptions::default()
+    }
+}
+
+fn tag_push(tag: &str) -> VcsWrite {
+    VcsWrite::Push {
+        remote: "origin".into(),
+        refspecs: vec!["refs/heads/main".into(), format!("refs/tags/{tag}")],
+    }
+}
+
+#[test]
+fn a_tag_on_another_commit_fails_closed_before_publishing() {
+    let plan = ReleasePlan::new(
+        BumpPolicy::SemverCascade,
+        vec![entry("core", Version::new(0, 2, 0), true, 0)],
+    );
+    let target = FakeReleaseTarget::new();
+    let writer = FakeVcsWriter::new();
+    let reader = FakeVcsReader::new()
+        .with_rev_parse("cafef00d")
+        .with_tags(vec![TagRef::new("rust/core@0.2.0", Oid::new("deadbee"))]);
+
+    let error = release_apply(
+        &plan,
+        &[module("core")],
+        &targets(vec![("core", target.clone())]),
+        &reader,
+        &writer,
+        &ReleaseApplyOptions::default(),
+    )
+    .expect_err("a tag elsewhere must not be published from HEAD");
+
+    assert!(error.to_string().contains("other than HEAD"), "{error}");
+    assert!(writer.writes().is_empty());
+    assert!(
+        !target
+            .calls()
+            .iter()
+            .any(|call| matches!(call, ReleaseCall::Publish(_)))
+    );
+}
+
+#[test]
+fn a_resume_cuts_the_tag_an_interrupted_run_never_created() {
+    let mut core = entry("core", Version::new(0, 1, 0), false, 0);
+    core.current_version = Some(Version::new(0, 1, 0));
+    let mut app = entry("app", Version::new(0, 1, 0), false, 1);
+    app.current_version = Some(Version::new(0, 1, 0));
+    let plan = ReleasePlan::new(BumpPolicy::SemverCascade, vec![core, app]);
+    let writer = FakeVcsWriter::new();
+    let reader = FakeVcsReader::new()
+        .with_rev_parse("deadbee")
+        .with_tags(vec![TagRef::new("rust/core@0.1.0", Oid::new("deadbee"))]);
+
+    let stats = release_apply(
+        &plan,
+        &[module("core"), module("app")],
+        &targets(vec![("core", FakeReleaseTarget::new())]),
+        &reader,
+        &writer,
+        &pushing(),
+    )
+    .expect("tags at HEAD resume");
+
+    assert_eq!(stats.tagged_modules, 1);
+    assert!(matches!(
+        writer.writes().as_slice(),
+        [VcsWrite::CreateTag { name, target_rev, .. }, VcsWrite::Push { .. }]
+            if name == "rust/app@0.1.0" && target_rev == "deadbee"
+    ));
 }
 
 #[test]

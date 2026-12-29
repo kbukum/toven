@@ -10,15 +10,18 @@
 //! CLI stays a thin caller.
 
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::sync::Arc;
 
-use rskit_errors::AppResult;
+use rskit_errors::{AppError, AppResult, ErrorCode};
 use toven_ports::{HookInvocation, HookRunner, Provider, Reporter, ToolRunner};
 
 use crate::execution::federated::release_apply_by_member;
 use crate::hosting::host;
 use crate::hosting::reconcile;
-use crate::planning::plan::{plan_with_context, release_targets, resolve_release_settings};
+use crate::planning::plan::{
+    add_interrupted, plan_with_context, release_targets, resolve_release_settings,
+};
 use crate::{BumpOverrides, ReleaseApplyOptions, ReleaseStats};
 use toven_core::config::{Document, VerbId};
 use toven_core::federation::baseline::MemberVcsReaders;
@@ -124,7 +127,7 @@ pub fn release_run(
         }
     }
 
-    let plan = plan_with_context(
+    let mut plan = plan_with_context(
         &context,
         request,
         readers,
@@ -133,6 +136,9 @@ pub fn release_run(
         crate::versioning::bump::CutIntent::Verify,
         reporter,
     )?;
+    // A rerun of an interrupted release has nothing new to plan; finish the
+    // release already tagged at `HEAD`.
+    add_interrupted(&context, overrides, &targets, repos, &mut plan)?;
     let mut stats = release_apply_by_member(
         &plan,
         &context.federation.modules,
@@ -143,13 +149,12 @@ pub fn release_run(
     )?;
 
     // A resumed apply skipped the already-applied git mutation phase; surface it
-    // so the operator sees why no commit/tag/push happened and that the run is
-    // completing only the missing publish and hosted-release work.
+    // so the operator sees why no commit happened.
     if stats.resumed {
         reporter.emit(&toven_model::Event::Warning {
-            message: "release commit and tags already exist for the planned version; skipping \
-                      the manifest mutation, commit, tag, and push, and completing only the \
-                      idempotent publish and hosted-release phases"
+            message: "release tags already exist for the planned version; skipping the manifest \
+                      mutation and commit, and completing only what is missing from the tags, \
+                      push, registry, and hosted releases"
                 .to_string(),
         })?;
     }
@@ -175,12 +180,17 @@ pub fn release_run(
             .collect::<BTreeSet<_>>();
         let planned =
             host::planned_host_releases(&plan, &context.federation.modules, &targets, &settings)?;
-        let planned = planned
+        let mut planned = planned
             .into_iter()
             .filter(|entry| hostable_members.contains(&entry.member))
             .collect::<Vec<_>>();
         if !planned.is_empty() {
             let hosts = host::build_hosts(&settings, runner)?;
+            // A resumed run only completes Releases that are missing: an existing
+            // one is immutable, and its notes may legitimately differ.
+            if stats.resumed {
+                planned = missing_releases(planned, &hosts, repos, request.project_root.as_path())?;
+            }
             host::run_host_phase(
                 &planned,
                 &hosts,
@@ -204,6 +214,31 @@ pub fn release_run(
         hooks.run_hook(HookInvocation::After, reference)?;
     }
     Ok(stats)
+}
+
+/// Keep only the planned Releases that do not exist yet.
+fn missing_releases(
+    planned: Vec<host::PlannedHostRelease>,
+    hosts: &host::ReleaseHosts,
+    repos: &MemberReleaseRepos<'_>,
+    project_root: &Path,
+) -> AppResult<Vec<host::PlannedHostRelease>> {
+    let mut missing = Vec::new();
+    for entry in planned {
+        let host = hosts.get(&entry.forge).ok_or_else(|| {
+            AppError::new(
+                ErrorCode::Internal,
+                format!("no host adapter resolved for forge '{}'", entry.forge),
+            )
+        })?;
+        let root = repos
+            .root_for(entry.member.as_ref())
+            .unwrap_or(project_root);
+        if entry.maintainer_owned || !host.release_exists(root, &entry.release.tag)? {
+            missing.push(entry);
+        }
+    }
+    Ok(missing)
 }
 
 #[cfg(test)]
@@ -422,6 +457,73 @@ mod tests {
         );
     }
 
+    /// Run `release publish` again on a `HEAD` whose release tag already
+    /// exists, with nothing changed since that tag.
+    fn rerun_publish(
+        tag_commit: &str,
+        published: Vec<rskit_version::semver::Version>,
+    ) -> (crate::ReleaseStats, Vec<toven_testkit::VcsWrite>) {
+        let provider = provider_with_host_push_and_published(true, published);
+        let providers: Vec<&dyn Provider> = vec![&provider];
+        let tag = toven_ports::TagRef::new("rust/core@0.1.0", toven_ports::Oid::new(tag_commit));
+        let plan_reader = FakeVcsReader::new().with_tags(vec![tag.clone()]);
+        let readers = MemberVcsReaders::single(&plan_reader, BaselineSpec::explicit("main"));
+        let apply_reader = FakeVcsReader::new()
+            .with_rev_parse("head")
+            .with_tags(vec![tag]);
+        let writer = FakeVcsWriter::new().with_commit_oid("c1");
+        let repos = MemberReleaseRepos::new(vec![MemberReleaseRepo::new(
+            None,
+            AbsPath::new("/repo").unwrap().as_path().to_path_buf(),
+            &apply_reader,
+            &writer,
+        )]);
+        let mut reporter = RecordingReporter::new();
+        let stats = release_run(
+            &request(),
+            &document(),
+            &providers,
+            &readers,
+            &repos,
+            &BumpOverrides::new(),
+            &mut reporter,
+            &RecordingHookRunner::new(),
+            VerbId::Publish,
+            &ReleaseApplyOptions {
+                no_push: false,
+                publish: true,
+                ..ReleaseApplyOptions::default()
+            },
+            &test_runner(),
+        )
+        .unwrap();
+        (stats, writer.writes())
+    }
+
+    #[test]
+    fn a_rerun_after_a_failed_publish_pushes_and_publishes_the_tagged_release() {
+        let (stats, writes) = rerun_publish("head", Vec::new());
+
+        assert!(stats.resumed);
+        assert_eq!(stats.published_modules, 1);
+        assert_eq!(
+            writes,
+            vec![toven_testkit::VcsWrite::Push {
+                remote: "origin".to_string(),
+                refspecs: vec!["refs/heads/main".into(), "refs/tags/rust/core@0.1.0".into()],
+            }],
+            "only the idempotent push of the existing tag"
+        );
+    }
+
+    #[test]
+    fn a_rerun_does_not_resume_a_release_tagged_on_another_commit() {
+        let (stats, writes) = rerun_publish("older", Vec::new());
+
+        assert_eq!(stats.published_modules, 0);
+        assert!(writes.is_empty(), "{writes:?}");
+    }
+
     #[test]
     fn a_resumed_apply_skips_git_mutation_and_reports_the_resume() {
         // The planned tag already exists and the version is already published:
@@ -438,10 +540,12 @@ mod tests {
             ChangeStatus::Modified,
         )]);
         let readers = MemberVcsReaders::single(&plan_reader, BaselineSpec::explicit("main"));
-        let apply_reader = FakeVcsReader::new().with_tags(vec![toven_ports::TagRef::new(
-            "rust/core@0.1.0",
-            toven_ports::Oid::new("deadbee"),
-        )]);
+        let apply_reader = FakeVcsReader::new()
+            .with_rev_parse("deadbee")
+            .with_tags(vec![toven_ports::TagRef::new(
+                "rust/core@0.1.0",
+                toven_ports::Oid::new("deadbee"),
+            )]);
         let writer = FakeVcsWriter::new().with_commit_oid("c1");
         let repos = MemberReleaseRepos::new(vec![MemberReleaseRepo::new(
             None,

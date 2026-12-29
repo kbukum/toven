@@ -327,9 +327,9 @@ Before planning a version bump, a reconcile pre-pass completes a hosted Release 
 
 The reconcile path runs only for a pushing publish because the hosted Release needs the pushed tag. It short-circuits only when it creates a missing Release. If every candidate Release already exists, it creates nothing and continues to normal release planning. Existing Releases are probed read-only and left untouched. The operator sees a reconcile notice.
 
-Before mutation, Toven preflights planned tags against existing tags. When no planned tags exist, the run proceeds. When every planned tag exists and intra-plan annotations agree, the run resumes: it skips prepare, commit, tag, and push, then lets idempotent registry-publish and hosted-Release phases finish. This completes a run that already pushed tags and published registry versions, including a `--set-version` recovery. The operator sees a resume notice.
+Before mutation, Toven preflights planned tags against existing tags. When none exists, the run proceeds. A rerun of an interrupted release has nothing new to plan, so Toven resumes the versions already tagged at `HEAD`: it skips the mutation and commit, cuts any tag the earlier run did not create, pushes, publishes what the registry lacks, and creates missing hosted Releases. Refs, versions, and Releases already in place are left as they are. The operator sees a resume notice.
 
-A partial or divergent planned-tag set fails closed. That means some tags exist and others do not, or annotations disagree. Because tags are immutable, a partially tagged release cannot be safely re-derived.
+A tag on another commit, or a partial tag set that would still need a manifest change, fails closed. Because tags are immutable, check out the tagged commit to finish that release, or forward-fix.
 
 `--no-push` keeps the release commit and tags local. It skips both the reconcile pre-pass and hosted Release creation. When the release branch is protected, `push_branch = false` pushes only tags and leaves the branch ref untouched.
 
@@ -428,8 +428,8 @@ Start every recovery with `release status`. It reports, per module, which versio
 Re-running `publish` after an interruption is safe. Mutation-free phases are idempotent, and mutating phases are guarded by tag preflight.
 
 - **Interrupted before the commit**: mutation, packaging, or the commit failed. The worktree was restored and nothing is visible. Re-run normally; the plan is unchanged.
-- **Interrupted after tags were pushed but before every registry version or hosted Release completed**: re-running resumes. Toven preflights the planned tags, finds them all present with agreeing annotations, skips prepare/commit/tag/push, and lets idempotent registry-publish and hosted-Release phases finish. A registry version that already exists reports `already-published`. A missing hosted Release is created by the reconcile pre-pass from the pushed tag. The run prints a resume or reconcile notice.
-- **Interrupted with a partial or divergent planned-tag set**: some planned tags are present, others are missing, or annotations disagree. Toven fails closed with forward-fix guidance. Do not delete existing tags; publish a forward fix instead.
+- **Interrupted while tagging, pushing, publishing, or cutting the hosted Release**: re-run from the release commit (`HEAD`; in CI, check out the release tag). Toven resumes the versions tagged at `HEAD`: it creates missing tags, pushes (a no-op for refs already on the remote), publishes missing registry versions, and creates missing hosted Releases. Hosted Releases require the tag on the forge (`gh --verify-tag`). The run prints a resume or reconcile notice.
+- **Interrupted with tags on another commit, or a partial set that still needs a manifest change**: Toven fails closed with forward-fix guidance. Do not delete existing tags.
 
 `--no-push` keeps the commit and tags local, so it has nothing externally visible to reconcile. Recover by discarding the local commit and tags and re-running.
 

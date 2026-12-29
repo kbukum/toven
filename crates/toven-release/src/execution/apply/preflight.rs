@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use rskit_errors::{AppError, AppResult};
 use toven_model::{Module, ModuleKey};
@@ -28,39 +28,114 @@ pub(crate) fn preflight_targets(
 /// The pre-commit tag preflight verdict: whether a run is a fresh release or a
 /// resume of an already-tagged one.
 ///
-/// Release tags are immutable, so the set of planned tags that already exist on
-/// the remote classifies the run: none is a normal apply; all is a resume (the
-/// git mutation phase already ran and pushed, so it is skipped and only the
-/// idempotent publish and hosted-release phases finish); a partial overlap is
-/// an interrupted or divergent state that fails closed for a human forward fix.
+/// Release tags are immutable, so the planned tags that already exist classify
+/// the run: none is a normal apply; tags at `HEAD` resume it (the manifest
+/// mutation and commit already happened); anything else fails closed.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 #[allow(clippy::redundant_pub_crate)]
 pub(crate) enum TagPreflight {
     /// No planned tag exists yet: apply the release normally.
     Fresh,
-    /// Every planned tag already exists and the plan is internally consistent:
-    /// resume by skipping manifest mutation, commit, tag, and push.
+    /// The release is tagged at `HEAD`: skip the mutation and commit, and
+    /// complete the missing tags, push, and publication.
     Resume,
 }
 
 /// Pre-commit tag preflight: every planned tag scheme and annotation must
 /// resolve, and no two modules in the plan may render the same tag with
-/// divergent annotations. The set of planned tags that already exist on the
-/// remote then classifies the run as [`Fresh`](TagPreflight::Fresh) (none
-/// exist), [`Resume`](TagPreflight::Resume) (all exist), or a fail-closed
-/// forward-fix conflict (a partial overlap). Release tags are immutable — a
-/// partial set means an interrupted or divergent release a human must resolve,
-/// never a tag this run may reuse or move.
+/// divergent annotations. The planned tags that already exist then classify the
+/// run as [`Fresh`](TagPreflight::Fresh) (none exist),
+/// [`Resume`](TagPreflight::Resume) (they are all at `HEAD`, and either none is
+/// missing or cutting the missing ones needs no manifest mutation), or a
+/// fail-closed conflict. Release tags are immutable: a tag on another commit is
+/// never reused or moved.
 #[allow(clippy::redundant_pub_crate)]
 pub(crate) fn preflight_tags(
     plan: &ReleasePlan,
     module_by_ref: &BTreeMap<ModuleKey, &Module>,
     reader: &dyn VcsReader,
 ) -> AppResult<TagPreflight> {
-    let existing = reader.list_tags(None)?;
-    let names: BTreeSet<&str> = existing.iter().map(|tag| tag.name.as_str()).collect();
+    let existing: BTreeMap<String, toven_ports::Oid> = reader
+        .list_tags(None)?
+        .into_iter()
+        .map(|tag| (tag.name, tag.target))
+        .collect();
     let planned = planned_tag_annotations(plan, module_by_ref)?;
-    classify_planned_tags(&planned, &names)
+    if !planned.keys().any(|name| existing.contains_key(name)) {
+        return Ok(TagPreflight::Fresh);
+    }
+    let mutates = plan.entries.iter().any(|entry| {
+        entry.planned_version.is_some() && entry.planned_version != entry.current_version
+    });
+    classify_planned_tags(&planned, &existing, &reader.rev_parse("HEAD")?, mutates)
+}
+
+/// Verify every planned release tag already exists for a maintainer-owned
+/// release and points at the checked-out `HEAD`, failing closed otherwise.
+///
+/// The planned tag name encodes the planned version (it is rendered from the
+/// module's tag scheme over the planned version), so a tag with that exact name
+/// existing on the remote is the tag the maintainer created for this version. A
+/// missing tag means either the maintainer has not cut the Release yet or the
+/// manifest version and the created tag diverge.
+///
+/// Existence alone is not enough: a maintainer-owned run packages and publishes
+/// artifacts from the checked-out `HEAD`, so a tag that points at a *different*
+/// commit than `HEAD` (e.g. CI checks out a branch tip while the maintainer tag
+/// references an earlier commit) would attach artifacts built from a commit the
+/// tag does not name — a divergent Release. Every required tag must therefore
+/// resolve to the `HEAD` commit; a diverging tag fails closed just like an
+/// absent one. In neither case does Toven create or move the tag itself.
+#[allow(clippy::redundant_pub_crate)]
+pub(crate) fn verify_maintainer_tags(
+    plan: &ReleasePlan,
+    module_by_ref: &BTreeMap<ModuleKey, &Module>,
+    reader: &dyn VcsReader,
+) -> AppResult<()> {
+    let head = reader.rev_parse("HEAD")?;
+    let existing = reader.list_tags(None)?;
+    let target_by_name: BTreeMap<&str, &toven_ports::Oid> = existing
+        .iter()
+        .map(|tag| (tag.name.as_str(), &tag.target))
+        .collect();
+    let planned = planned_tag_annotations(plan, module_by_ref)?;
+    let mut missing: Vec<&str> = Vec::new();
+    let mut diverging: Vec<String> = Vec::new();
+    for name in planned.keys().map(String::as_str) {
+        match target_by_name.get(name) {
+            None => missing.push(name),
+            Some(target) if **target != head => {
+                diverging.push(format!("{name} -> {}", target.as_str()));
+            }
+            Some(_) => {}
+        }
+    }
+    if !missing.is_empty() {
+        return Err(AppError::invalid_input(
+            "release.entrypoint",
+            format!(
+                "maintainer-owned release requires the release tag(s) [{}] to already exist for \
+                 the planned version, but they are absent; a maintainer must create the tag and \
+                 hosted Release in the forge before Toven publishes against them — Toven never \
+                 creates or moves a maintainer-owned tag",
+                missing.join(", ")
+            ),
+        ));
+    }
+    if !diverging.is_empty() {
+        return Err(AppError::invalid_input(
+            "release.entrypoint",
+            format!(
+                "maintainer-owned release requires every release tag to point at the checked-out \
+                 HEAD ({}), but [{}] reference other commits; Toven packages and publishes from \
+                 HEAD, so it fails closed rather than attaching artifacts to a divergent tag — \
+                 check out the maintainer's tagged commit before publishing",
+                head.as_str(),
+                diverging.join(", ")
+            ),
+        ));
+    }
+    Ok(())
 }
 
 /// Resolve every distinct planned tag with the annotation the first
@@ -105,39 +180,45 @@ pub(super) fn planned_tag_annotations(
     Ok(planned)
 }
 
-/// Classify the planned tags against the tags already on the remote.
-///
-/// None present is a fresh apply; every planned tag present is a resume; a
-/// partial overlap fails closed, because a subset of an immutable tag train
-/// already existing is an interrupted or divergent release a human must
-/// forward-fix, not a state this run may complete by reusing or moving a tag.
+/// Classify the planned tags against the tags that already exist, at least one
+/// of which is planned.
 fn classify_planned_tags(
     planned: &BTreeMap<String, Option<String>>,
-    existing: &BTreeSet<&str>,
+    existing: &BTreeMap<String, toven_ports::Oid>,
+    head: &toven_ports::Oid,
+    mutates: bool,
 ) -> AppResult<TagPreflight> {
-    let present: BTreeSet<&str> = planned
-        .keys()
-        .map(String::as_str)
-        .filter(|name| existing.contains(name))
-        .collect();
-    if present.is_empty() {
-        return Ok(TagPreflight::Fresh);
+    let mut present = Vec::new();
+    let mut elsewhere = Vec::new();
+    let mut missing = Vec::new();
+    for name in planned.keys() {
+        match existing.get(name) {
+            None => missing.push(name.as_str()),
+            Some(target) if target != head => elsewhere.push(name.as_str()),
+            Some(_) => present.push(name.as_str()),
+        }
     }
-    if present.len() == planned.len() {
+    if !elsewhere.is_empty() {
+        return Err(AppError::invalid_input(
+            "release.tags",
+            format!(
+                "release tags [{}] already exist on commits other than HEAD; release tags are \
+                 immutable — check out the tagged commit to finish that release, or forward-fix \
+                 with a new version",
+                elsewhere.join(", ")
+            ),
+        ));
+    }
+    if missing.is_empty() || !mutates {
         return Ok(TagPreflight::Resume);
     }
-    let missing: Vec<&str> = planned
-        .keys()
-        .map(String::as_str)
-        .filter(|name| !existing.contains(name))
-        .collect();
     Err(AppError::invalid_input(
         "release.tags",
         format!(
             "a partial release tag set already exists: [{}] are present but [{}] are not; \
              release tags are immutable, so this interrupted or divergent release must be \
              forward-fixed with a new version rather than reusing or moving a tag",
-            present.into_iter().collect::<Vec<_>>().join(", "),
+            present.join(", "),
             missing.join(", ")
         ),
     ))
