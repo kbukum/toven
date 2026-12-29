@@ -17,6 +17,7 @@
 mod artifacts;
 mod dispatch;
 mod inspect;
+mod interrupts;
 mod lifecycle;
 mod projectors;
 mod summary;

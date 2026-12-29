@@ -39,6 +39,7 @@ pub(crate) fn release_apply_by_member(
     if plan.is_empty() {
         return Ok(stats);
     }
+    options.ensure_running()?;
 
     let module_by_ref: BTreeMap<ModuleKey, &Module> = modules
         .iter()
@@ -88,6 +89,9 @@ pub(crate) fn release_apply_by_member(
     let mut prepared = Vec::with_capacity(shards.len());
     let mut prepared_settings = Vec::with_capacity(shards.len());
     for ((shard, settings), mode) in shards.iter().zip(&settings).zip(&modes) {
+        options
+            .ensure_running()
+            .map_err(|error| restore_prepared_or_error(&prepared, repos, error))?;
         match mode {
             // Neither a maintainer-owned member nor an already-tagged
             // (`Resume`) member mutates: both only package the versions the
@@ -112,20 +116,28 @@ pub(crate) fn release_apply_by_member(
         }
     }
 
-    for ((shard, member_changed, member_artifacts, member_mutated), settings) in
-        prepared.into_iter().zip(prepared_settings)
+    for (index, (settings, (shard, member_changed, _, member_mutated))) in
+        prepared_settings.iter().zip(&prepared).enumerate()
     {
+        // A member not committed yet still carries its mutations, so a stop
+        // restores it; `commit_member_shard` restores its own member.
+        options
+            .ensure_running()
+            .map_err(|error| restore_prepared_or_error(&prepared[index..], repos, error))?;
         commit_member_shard(
             shard,
             &module_by_ref,
             repos,
             options,
             settings,
-            &member_changed,
-            &member_mutated,
+            member_changed,
+            member_mutated,
             reporter,
             &mut stats,
-        )?;
+        )
+        .map_err(|error| restore_prepared_or_error(&prepared[index + 1..], repos, error))?;
+    }
+    for (_, _, member_artifacts, _) in prepared {
         artifacts.extend(member_artifacts);
     }
 
@@ -133,20 +145,41 @@ pub(crate) fn release_apply_by_member(
     // tag and push: both are no-ops for refs already in place.
     for ((shard, settings), mode) in shards.iter().zip(&settings).zip(&modes) {
         if matches!(mode, ShardApply::Toven(apply::TagPreflight::Resume)) {
+            options.ensure_running()?;
             resume_member_refs(shard, &module_by_ref, repos, options, settings, &mut stats)?;
         }
     }
     if options.publish {
-        let items = apply::publish_items(plan, &module_by_ref, targets, &artifacts)?;
-        publish::run(&items, options.retry_budget, &mut stats).map_err(|error| {
-            apply::forward_recovery_error(
-                "the release commits and tags completed",
-                "publication",
-                error,
-            )
-        })?;
+        publish_tail(
+            plan,
+            &module_by_ref,
+            targets,
+            &artifacts,
+            options,
+            &mut stats,
+        )?;
     }
     Ok(stats)
+}
+
+/// Publish every member's packaged artifacts in plan order, after all release
+/// commits and tags landed.
+fn publish_tail(
+    plan: &ReleasePlan,
+    module_by_ref: &BTreeMap<ModuleKey, &Module>,
+    targets: &crate::ReleaseTargets,
+    artifacts: &BTreeMap<ModuleKey, Artifact>,
+    options: &ReleaseApplyOptions,
+    stats: &mut ReleaseStats,
+) -> AppResult<()> {
+    let items = apply::publish_items(plan, module_by_ref, targets, artifacts)?;
+    publish::run(&items, options.retry_budget, &options.cancel, stats).map_err(|error| {
+        apply::forward_recovery_error(
+            "the release commits and tags completed",
+            "publication",
+            error,
+        )
+    })
 }
 pub(super) fn guard_member_trees(
     shards: &[MemberReleaseShard],
@@ -299,6 +332,7 @@ fn commit_member_shard(
         // tags exist, so any failure carries forward-only recovery guidance
         // naming the member.
         let push = || -> AppResult<()> {
+            options.ensure_running()?;
             let branch = settings
                 .pushes_branch()
                 .then(|| repo.reader().current_branch())
