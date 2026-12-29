@@ -170,7 +170,8 @@ fn with_hooks(
     body: impl FnOnce() -> AppResult<ExitCode>,
 ) -> AppResult<ExitCode> {
     let hooks = project.document.hooks_for(verb);
-    if hooks.is_empty() {
+    // A dry run only previews the plan; hooks are arbitrary tasks.
+    if hooks.is_empty() || execution.is_plan_only() {
         return body();
     }
     let runner = commands::hook::CliHookRunner::new(providers, supervisor, project, execution);

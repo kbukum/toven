@@ -181,7 +181,7 @@ toven test --workspace rust --watch
 toven test --workspace rust --watch --watch-debounce-ms 500
 ```
 
-Watch mode reruns the affected subgraph after file changes. Any stop signal (Ctrl+C, `kill`/IDE-stop, or a closed terminal) cancels active work and exits; see [Interrupting a run](#interrupting-a-run). A [persistent task](#persistent-tasks) that nothing depends on never ends by itself, so `--watch` rejects it.
+Watch mode reruns the affected subgraph after file changes. A rerun that fails to plan, for example over a half-saved manifest, prints a warning and waits for the next change. Any stop signal (Ctrl+C, `kill`/IDE-stop, or a closed terminal) cancels active work and exits; see [Interrupting a run](#interrupting-a-run). A [persistent task](#persistent-tasks) that nothing depends on never ends by itself, so `--watch` rejects it.
 
 ## Persistent tasks
 
