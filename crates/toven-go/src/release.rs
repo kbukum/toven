@@ -91,18 +91,24 @@ fn run_sbom(invocation: ToolInvocation, runner: &dyn ToolRunner) -> AppResult<()
 #[derive(Clone)]
 pub struct GoVcsTarget {
     runner: Arc<dyn ToolRunner>,
-    root: Option<PathBuf>,
+    /// The project root module paths are relative to.
+    root: PathBuf,
     reachable_tags: Vec<String>,
 }
 
 impl GoVcsTarget {
-    /// Construct the Go VCS-tag release target from the reachable tags gathered
-    /// through the release orchestration's injected VCS reader.
+    /// Construct the Go VCS-tag release target for the project at `root` from
+    /// the reachable tags gathered through the release orchestration's injected
+    /// VCS reader.
     #[must_use]
-    pub fn new(runner: Arc<dyn ToolRunner>, reachable_tags: Vec<String>) -> Self {
+    pub fn new(
+        runner: Arc<dyn ToolRunner>,
+        root: impl Into<PathBuf>,
+        reachable_tags: Vec<String>,
+    ) -> Self {
         Self {
             runner,
-            root: None,
+            root: root.into(),
             reachable_tags,
         }
     }
@@ -110,26 +116,6 @@ impl GoVcsTarget {
     /// The shared invocation seam for this target's `go` calls.
     fn go(&self) -> GoTool {
         GoTool::new(self.runner.clone())
-    }
-
-    /// Pin the repository working root instead of resolving the process working
-    /// directory.
-    #[must_use]
-    pub fn with_root(mut self, root: impl Into<PathBuf>) -> Self {
-        self.root = Some(root.into());
-        self
-    }
-
-    fn working_root(&self) -> AppResult<PathBuf> {
-        self.root.clone().map_or_else(
-            || {
-                std::env::current_dir().map_err(|error| {
-                    AppError::new(ErrorCode::Internal, "failed to read current directory")
-                        .with_cause(error)
-                })
-            },
-            Ok,
-        )
     }
 }
 
@@ -159,10 +145,17 @@ impl VersionSource for GoVcsTarget {
         // version: report `None` — a first-class "never released" signal the
         // bump decision resolves to an initial release driven by an explicit or
         // lock-step target — rather than failing the whole plan closed.
-        Ok(self.published_versions(module)?.into_iter().max())
+        Ok(self
+            .published_versions(module, &ReleaseCredentials::default())?
+            .into_iter()
+            .max())
     }
 
-    fn published_versions(&self, module: &Module) -> AppResult<Vec<Version>> {
+    fn published_versions(
+        &self,
+        module: &Module,
+        _credentials: &ReleaseCredentials,
+    ) -> AppResult<Vec<Version>> {
         let scheme = self.tag_scheme(module, None)?;
         let mut versions = self
             .reachable_tags
@@ -247,13 +240,12 @@ impl ManifestMutator for GoVcsTarget {
             || module.root.as_path().join("go.mod"),
             |path| path.as_path().to_path_buf(),
         );
-        let manifest = safe_join(&self.working_root()?, &manifest_rel).map_err(|error| {
+        let manifest = safe_join(&self.root, &manifest_rel).map_err(|error| {
             AppError::invalid_input("release.go_mod", error.to_string()).with_cause(error)
         })?;
         // Run in the module's own directory so Go picks the same toolchain
         // (from the enclosing `go.work` or `go.mod`) as discovery does.
-        let working_root = self.working_root()?;
-        let module_dir = manifest.parent().unwrap_or(&working_root).to_path_buf();
+        let module_dir = manifest.parent().unwrap_or(&self.root).to_path_buf();
         let go = self.go();
         for (import_path, version) in &mutation.dep_floor_import_updates {
             let invocation = GoTool::command(
@@ -291,8 +283,7 @@ impl Publisher for GoVcsTarget {
 
 impl SbomProducer for GoVcsTarget {
     fn sbom(&self, module: &Module, out_dir: &Path) -> AppResult<Option<Artifact>> {
-        let working_root = self.working_root()?;
-        let module_dir = safe_join(&working_root, module.root.as_path()).map_err(|error| {
+        let module_dir = safe_join(&self.root, module.root.as_path()).map_err(|error| {
             AppError::invalid_input("release.sbom.module", error.to_string()).with_cause(error)
         })?;
         create_all(out_dir)?;
@@ -303,7 +294,7 @@ impl SbomProducer for GoVcsTarget {
         let argv = std::iter::once(SBOM_TOOL.to_string())
             .chain(sbom_argv(&artifact, &module_dir))
             .collect();
-        let invocation = ToolInvocation::new(argv).with_working_dir(&working_root);
+        let invocation = ToolInvocation::new(argv).with_working_dir(&self.root);
         run_sbom(invocation, self.runner.as_ref())?;
         if !file_exists(&artifact)? {
             return Err(AppError::new(
@@ -325,7 +316,9 @@ mod tests {
 
     use rskit_version::semver::Version;
     use toven_model::{EcosystemId, Module, ModuleRef, RepoPath};
-    use toven_ports::{ManifestMutator, ReleaseMutation, TagGrammar, VersionSource};
+    use toven_ports::{
+        ManifestMutator, ReleaseCredentials, ReleaseMutation, TagGrammar, VersionSource,
+    };
     use toven_testkit::doubles::FakeToolRunner;
     use toven_testkit::git::GitScenario;
     use toven_vcs::RskitGitVcs;
@@ -333,12 +326,13 @@ mod tests {
     use super::GoVcsTarget;
 
     fn target() -> GoVcsTarget {
-        GoVcsTarget::new(Arc::new(FakeToolRunner::new()), Vec::new())
+        GoVcsTarget::new(Arc::new(FakeToolRunner::new()), "/repo", Vec::new())
     }
 
     fn target_with_reader(reader: &dyn toven_ports::VcsReader) -> GoVcsTarget {
         GoVcsTarget::new(
             Arc::new(FakeToolRunner::new()),
+            "/repo",
             super::reachable_tags(reader).expect("reachable tags"),
         )
     }
@@ -415,7 +409,10 @@ mod tests {
         let target = target_with_reader(&reader);
 
         let versions = target
-            .published_versions(&module("cache-redis", "cache/redis"))
+            .published_versions(
+                &module("cache-redis", "cache/redis"),
+                &ReleaseCredentials::default(),
+            )
             .expect("versions");
 
         assert_eq!(versions, vec![Version::new(1, 2, 0), Version::new(1, 3, 0)]);
@@ -436,10 +433,13 @@ mod tests {
             .tag("cache/http/v9.9.9", "other")
             .expect("other tag");
         let reader = RskitGitVcs::open(workspace.path()).expect("open repository");
-        let target = target_with_reader(&reader).with_root(workspace.path());
+        let target = target_with_reader(&reader);
 
         let versions = target
-            .published_versions(&module("cache-redis", "cache/redis"))
+            .published_versions(
+                &module("cache-redis", "cache/redis"),
+                &ReleaseCredentials::default(),
+            )
             .expect("versions");
 
         assert_eq!(versions, vec![Version::new(1, 2, 0)]);
@@ -461,10 +461,10 @@ mod tests {
         scenario.tag("v9.9.9", "side").expect("side tag");
         scenario.checkout(&main).expect("return to main commit");
         let reader = RskitGitVcs::open(workspace.path()).expect("open repository");
-        let target = target_with_reader(&reader).with_root(workspace.path());
+        let target = target_with_reader(&reader);
 
         let versions = target
-            .published_versions(&module("root", "."))
+            .published_versions(&module("root", "."), &ReleaseCredentials::default())
             .expect("versions");
 
         assert_eq!(versions, vec![Version::new(1, 0, 0)]);
@@ -511,7 +511,7 @@ mod tests {
         // discovery does.
         let workspace = toven_testkit::TestWorkspace::new("go-release-floor-dir");
         let runner = Arc::new(FakeToolRunner::new().with_stdout(""));
-        let target = GoVcsTarget::new(runner.clone(), Vec::new()).with_root(workspace.path());
+        let target = GoVcsTarget::new(runner.clone(), workspace.path(), Vec::new());
         let mut mutation = ReleaseMutation::version(Version::new(1, 1, 0));
         let core = module("core", "core");
         mutation

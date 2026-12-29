@@ -69,9 +69,14 @@ impl ConfiguredAdapter for GoAdapter {
         vec!["GOMAXPROCS".to_string()]
     }
 
-    fn release_target(&self, reader: &dyn VcsReader) -> AppResult<Option<Box<dyn ReleaseAdapter>>> {
+    fn release_target(
+        &self,
+        project_root: &std::path::Path,
+        reader: &dyn VcsReader,
+    ) -> AppResult<Option<Box<dyn ReleaseAdapter>>> {
         Ok(Some(Box::new(GoVcsTarget::new(
             self.runner.clone(),
+            project_root,
             super::release::reachable_tags(reader)?,
         ))))
     }

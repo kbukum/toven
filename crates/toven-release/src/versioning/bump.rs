@@ -137,10 +137,11 @@ pub(crate) fn gather_input(input: &BumpInputs<'_>, module: &Module) -> AppResult
     let settings = input.settings.get(&key);
     let current_version = target.declared_version(module)?;
     let offline = input.overrides.offline() || settings.is_some_and(|resolved| resolved.offline);
-    let published_versions = if offline {
-        Vec::new()
-    } else {
-        target.published_versions(module).unwrap_or_default()
+    let published_versions = match settings {
+        Some(resolved) if !offline => {
+            target.published_versions(module, &resolved.registry_credentials())?
+        }
+        _ => Vec::new(),
     };
     let baseline = input
         .baselines

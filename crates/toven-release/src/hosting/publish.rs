@@ -76,7 +76,7 @@ fn publish_one(
     // idempotency is preserved by the `AlreadyPublished` classification below.
     if item
         .target
-        .published_versions(item.module)
+        .published_versions(item.module, &item.credentials)
         .is_ok_and(|versions| versions.contains(item.version))
     {
         stats.skipped_published_modules += 1;

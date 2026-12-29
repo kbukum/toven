@@ -92,6 +92,9 @@ fn staged_refs(changed_paths: &[RepoPath]) -> AppResult<Vec<String>> {
 
 /// Package every `publish_needed` entry without mutating any manifest.
 ///
+/// Entries that share a release target are packaged as one set, so modules that
+/// depend on each other's new versions verify before any of them is published.
+///
 /// The fresh path calls this after applying mutations; the resume path calls it
 /// alone. On a resume the release commit, tags, and push already exist and the
 /// manifest already carries the released version, so no mutation is needed —
@@ -105,15 +108,33 @@ pub(crate) fn package_publishable(
     targets: &crate::ReleaseTargets,
     stats: &mut ReleaseStats,
 ) -> AppResult<BTreeMap<ModuleKey, Artifact>> {
-    let mut artifacts = BTreeMap::new();
+    let mut sets: BTreeMap<_, Vec<(&ModuleKey, &Module)>> = BTreeMap::new();
     for entry in &plan.entries {
         if !entry.publish_needed {
             continue;
         }
         let module = module_for(module_by_ref, &entry.module)?;
-        let target = target_for(targets, module)?;
-        artifacts.insert(entry.module.clone(), target.package(module)?);
-        stats.packaged_artifacts += 1;
+        sets.entry((module.member.clone(), module.id.ecosystem.clone()))
+            .or_default()
+            .push((&entry.module, module));
+    }
+
+    let mut artifacts = BTreeMap::new();
+    for set in sets.into_values() {
+        let modules: Vec<&Module> = set.iter().map(|(_, module)| *module).collect();
+        let packaged = target_for(targets, modules[0])?.package_set(&modules)?;
+        if packaged.len() != set.len() {
+            return Err(AppError::new(
+                ErrorCode::Internal,
+                format!(
+                    "packaging {} modules produced {} artifacts",
+                    set.len(),
+                    packaged.len()
+                ),
+            ));
+        }
+        stats.packaged_artifacts += packaged.len();
+        artifacts.extend(set.into_iter().map(|(key, _)| key.clone()).zip(packaged));
     }
     Ok(artifacts)
 }

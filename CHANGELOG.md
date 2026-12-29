@@ -21,6 +21,11 @@ All notable changes to Toven are documented here. The format is based on [Keep a
 - A persistent task that nothing depends on now keeps running until it exits or you stop the run, instead of being killed as soon as it was ready. A persistent process that crashes on its own fails the run instead of being reported as torn down. **Breaking:** `--watch` rejects such a task.
 - Rerunning `release publish` or `release tag` after a failed tag, push, or publish now finishes that release from the versions tagged at `HEAD`, instead of finding nothing to do. The resume pushes the tags even when they exist only locally, and `gh release create` uses `--verify-tag`, so a hosted Release is never cut from the default branch. A tag on another commit now fails closed. **Breaking:** the unused `toven_release::release_apply` entry point is removed.
 - An internal runner error now cancels the units still running beside it before returning, instead of leaving them to finish.
+- A release of crates that depend on each other now packages them in one `cargo package` run, so a crate is verified against its siblings' new versions before any of them is published. Needs cargo 1.90 or newer for interdependent crates.
+- `cargo package` and `cargo publish` get 30 minutes instead of 2, and a failed publish counts as already published or rate limited only when cargo or the registry says so about that version.
+- Published-version checks query `release.registry`: cargo passes `--registry` for a named registry and npm the registry URL. Modules without a registry are no longer looked up.
+- Release manifests are read under the project root, not the directory Toven was started in.
+- A failed registry lookup now fails release planning instead of being read as "nothing published". Use an offline run when the registry is unreachable. **Breaking:** `VersionSource::published_versions` takes the release credentials, `ConfiguredAdapter::release_target` takes the project root, and `Packager` gains `package_set`.
 
 ### Security
 

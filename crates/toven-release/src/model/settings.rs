@@ -161,6 +161,15 @@ pub struct ResolvedReleaseSettings {
 }
 
 impl ResolvedReleaseSettings {
+    /// The registry a module publishes to and the variable holding its token.
+    #[must_use]
+    pub fn registry_credentials(&self) -> toven_ports::ReleaseCredentials {
+        toven_ports::ReleaseCredentials::new(
+            self.token_env.clone(),
+            self.publication.registry().map(str::to_string),
+        )
+    }
+
     /// The resolved backing for `phase` — [`Backing::Native`] when the
     /// phase has no configured entry.
     ///

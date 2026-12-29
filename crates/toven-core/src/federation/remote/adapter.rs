@@ -227,6 +227,7 @@ impl ConfiguredAdapter for RemoteAdapter {
 
     fn release_target(
         &self,
+        _project_root: &std::path::Path,
         _reader: &dyn toven_ports::VcsReader,
     ) -> AppResult<Option<Box<dyn ReleaseAdapter>>> {
         // Capability-gated: driven ecosystems are not publishable through the umbrella

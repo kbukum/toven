@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use rskit_errors::{AppError, AppResult, ErrorCode};
+use rskit_errors::AppResult;
 use toven_model::{AbsPath, ToolchainTag};
 use toven_ports::{
     CommonEcosystemConfig, ConfiguredAdapter, DiscoverRequest, DiscoverResponse, DoctorScope,
@@ -64,17 +64,13 @@ impl ConfiguredAdapter for JsAdapter {
 
     fn release_target(
         &self,
+        project_root: &std::path::Path,
         _reader: &dyn VcsReader,
     ) -> AppResult<Option<Box<dyn ReleaseAdapter>>> {
-        // The engine runs from the repository root, which is the trust
-        // boundary for manifest paths.
-        let project_root = std::env::current_dir().map_err(|error| {
-            AppError::new(ErrorCode::Internal, "failed to read current directory").with_cause(error)
-        })?;
         Ok(Some(Box::new(NpmRegistryTarget::new(
             self.config.clone(),
             self.runner.clone(),
-            project_root,
+            project_root.to_path_buf(),
         ))))
     }
 

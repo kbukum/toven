@@ -365,7 +365,11 @@ impl VersionSource for FakeReleaseTarget {
         Ok(state.declared.clone())
     }
 
-    fn published_versions(&self, module: &Module) -> AppResult<Vec<Version>> {
+    fn published_versions(
+        &self,
+        module: &Module,
+        _credentials: &ReleaseCredentials,
+    ) -> AppResult<Vec<Version>> {
         self.record(ReleaseCall::PublishedVersions(module.id.clone()));
         let state = self.state();
         if let Some(message) = &state.fail_version_read {

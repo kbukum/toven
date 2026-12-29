@@ -12,13 +12,13 @@ use rskit_fs::sync_io::file::{exists, read_string_bounded};
 use rskit_version::semver::Version;
 use toven_model::Module;
 use toven_ports::{
-    Artifact, BaselineSourceConfig, ForwardEnvAs, Packager, ReleaseDefaults, ReleaseDefaultsSource,
-    ReleaseTemplate, TagGrammar, TagMode, TagScheme, ToolInvocation, ToolOutcome, ToolRunner,
-    VersionSource,
+    Artifact, BaselineSourceConfig, ForwardEnvAs, Packager, ReleaseCredentials, ReleaseDefaults,
+    ReleaseDefaultsSource, ReleaseTemplate, TagGrammar, TagMode, TagScheme, ToolInvocation,
+    ToolOutcome, ToolRunner, VersionSource,
 };
 
 use super::manifest::{MAX_MANIFEST_BYTES, read_declared_version, version_in_manifest_contents};
-use super::publish::parse_cargo_search_versions;
+use super::publish::{parse_cargo_search_versions, query_token_injection, search_argv};
 
 /// Default Rust release tag template.
 const DEFAULT_TAG_FORMAT: &str = "{ecosystem}/{module}@{version}";
@@ -30,8 +30,12 @@ pub(super) const MAX_CARGO_OUTPUT_BYTES: usize = 64 * 1024;
 /// workspaces, bounded so a runaway process cannot exhaust memory.
 const MAX_METADATA_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
 
-/// Timeout for a single cargo registry-facing command.
+/// Timeout for a registry query or a manifest command.
 const CARGO_COMMAND_TIMEOUT: Duration = Duration::from_mins(2);
+
+/// Timeout for `cargo package` and `cargo publish`, which build the crate and,
+/// when publishing, wait for the registry index to list it.
+pub(super) const CARGO_BUILD_TIMEOUT: Duration = Duration::from_mins(30);
 
 /// The cargo registry release target for the Rust ecosystem (crates.io by
 /// default, or a named alternate registry).
@@ -41,6 +45,9 @@ const CARGO_COMMAND_TIMEOUT: Duration = Duration::from_mins(2);
 #[derive(Clone)]
 pub struct CargoRegistryTarget {
     runner: Arc<dyn ToolRunner>,
+    /// The project root module manifest paths are relative to, and the trust
+    /// boundary for resolving them.
+    root: PathBuf,
     /// The version each workspace-root manifest has been asked to bump to,
     /// keyed by absolute manifest path. A single `release apply` fans
     /// `apply_release` across every member; members of one inheriting workspace
@@ -53,30 +60,30 @@ pub struct CargoRegistryTarget {
 }
 
 impl CargoRegistryTarget {
-    /// Construct the crates.io target.
+    /// Construct the crates.io target for the project at `root`.
     #[must_use]
-    pub fn new(runner: Arc<dyn ToolRunner>) -> Self {
+    pub fn new(runner: Arc<dyn ToolRunner>, root: impl Into<PathBuf>) -> Self {
         Self {
             runner,
+            root: root.into(),
             workspace_root_versions: Arc::new(Mutex::new(BTreeMap::new())),
         }
     }
 
     /// Resolve a module's repo-relative manifest to an absolute path under the
-    /// current working directory.
-    pub(super) fn manifest_path(module: &Module) -> AppResult<PathBuf> {
+    /// project root.
+    pub(super) fn manifest_path(&self, module: &Module) -> AppResult<PathBuf> {
         let manifest = module.manifest.as_ref().ok_or_else(|| {
             AppError::invalid_input(
                 "module.manifest",
                 format!("module '{}' has no manifest to release", module.id),
             )
         })?;
-        let cwd = Self::working_root()?;
-        let resolved = safe_join(&cwd, manifest.as_path()).map_err(|error| {
+        let resolved = safe_join(&self.root, manifest.as_path()).map_err(|error| {
             AppError::invalid_input(
                 "module.manifest",
                 format!(
-                    "manifest '{}' escapes the working directory: {error}",
+                    "manifest '{}' escapes the project root: {error}",
                     manifest.as_path().display()
                 ),
             )
@@ -97,19 +104,9 @@ impl CargoRegistryTarget {
         Ok(resolved)
     }
 
-    /// Resolve the cargo target directory for `manifest`, honoring
-    /// `CARGO_TARGET_DIR`, `.cargo/config.toml` `build.target-dir`, and the
-    /// workspace layout — `cargo metadata` reports the effective directory.
-    fn target_directory(&self, manifest: &Path) -> AppResult<PathBuf> {
-        Ok(self
-            .cargo_metadata(manifest)?
-            .target_directory
-            .into_std_path_buf())
-    }
-
     /// Run and decode `cargo metadata --no-deps` for `manifest`.
     pub(super) fn cargo_metadata(&self, manifest: &Path) -> AppResult<cargo_metadata::Metadata> {
-        let output = self.cargo_metadata_command(Self::working_root()?, manifest)?;
+        let output = self.cargo_metadata_command(self.working_root(), manifest)?;
         output.require_read_success("metadata tool `cargo`")?;
         let metadata = rskit_codec::decode::<cargo_metadata::Metadata>(
             &rskit_codec::JsonCodec::default(),
@@ -128,19 +125,22 @@ impl CargoRegistryTarget {
         Ok(metadata)
     }
 
-    /// The trust boundary for manifest resolution: the process working
-    /// directory (the engine runs from the repository root).
-    pub(super) fn working_root() -> AppResult<PathBuf> {
-        std::env::current_dir().map_err(|error| {
-            AppError::new(ErrorCode::Internal, "failed to read current directory").with_cause(error)
-        })
+    /// The project root, the trust boundary for manifest resolution.
+    pub(super) fn working_root(&self) -> PathBuf {
+        self.root.clone()
     }
 
     pub(super) fn cargo<I>(&self, working_dir: PathBuf, args: I) -> AppResult<ToolOutcome>
     where
         I: IntoIterator<Item = String>,
     {
-        self.cargo_with_env(working_dir, args, None, MAX_CARGO_OUTPUT_BYTES)
+        self.cargo_with_env(
+            working_dir,
+            args,
+            None,
+            MAX_CARGO_OUTPUT_BYTES,
+            CARGO_COMMAND_TIMEOUT,
+        )
     }
 
     /// Run `cargo`, bounded and timed-out, optionally forwarding the registry
@@ -154,6 +154,7 @@ impl CargoRegistryTarget {
         args: I,
         secret: Option<ForwardEnvAs>,
         max_output_bytes: usize,
+        timeout: Duration,
     ) -> AppResult<ToolOutcome>
     where
         I: IntoIterator<Item = String>,
@@ -162,7 +163,7 @@ impl CargoRegistryTarget {
         full_argv.extend(args);
         let mut invocation = ToolInvocation::new(full_argv)
             .with_working_dir(working_dir)
-            .with_timeout(CARGO_COMMAND_TIMEOUT)
+            .with_timeout(timeout)
             .with_max_output_bytes(max_output_bytes);
         if let Some(mapping) = secret {
             invocation = invocation.with_forward_env_as(vec![mapping]);
@@ -190,34 +191,40 @@ impl CargoRegistryTarget {
             ],
             None,
             MAX_METADATA_OUTPUT_BYTES,
+            CARGO_COMMAND_TIMEOUT,
         )
     }
 }
 
 impl VersionSource for CargoRegistryTarget {
     fn declared_version(&self, module: &Module) -> AppResult<Option<Version>> {
-        let root = Self::working_root()?;
-        let path = Self::manifest_path(module)?;
+        let root = self.working_root();
+        let path = self.manifest_path(module)?;
         let text = read_string_bounded(&path, MAX_MANIFEST_BYTES)?;
         // A Cargo manifest always declares a version, so a Rust crate always has
         // a concrete declared version.
         read_declared_version(&text, &path, &root).map(Some)
     }
 
-    fn published_versions(&self, module: &Module) -> AppResult<Vec<Version>> {
+    fn published_versions(
+        &self,
+        module: &Module,
+        credentials: &ReleaseCredentials,
+    ) -> AppResult<Vec<Version>> {
+        let Some(registry) = credentials.registry() else {
+            return Ok(Vec::new());
+        };
         let package = package_name(module);
         // `cargo search` reports only the single latest version of a crate, so this is
         // the best-effort "latest published" set the port contract allows — the publish
         // loop's `AlreadyPublished` classification is the authoritative idempotency
         // backstop for older versions.
-        let output = self.cargo(
-            Self::working_root()?,
-            [
-                "search".to_string(),
-                package.clone(),
-                "--limit".to_string(),
-                "1".to_string(),
-            ],
+        let output = self.cargo_with_env(
+            self.working_root(),
+            search_argv(&package, registry),
+            query_token_injection(credentials),
+            MAX_CARGO_OUTPUT_BYTES,
+            CARGO_COMMAND_TIMEOUT,
         )?;
         output.require_success("registry query tool `cargo`")?;
         Ok(parse_cargo_search_versions(&package, &output.stdout))
@@ -251,24 +258,62 @@ impl ReleaseDefaultsSource for CargoRegistryTarget {
 
 impl Packager for CargoRegistryTarget {
     fn package(&self, module: &Module) -> AppResult<Artifact> {
-        let path = Self::manifest_path(module)?;
-        let output = self.cargo(
-            Self::working_root()?,
-            [
+        self.package_set(&[module])?.pop().ok_or_else(|| {
+            AppError::new(
+                ErrorCode::Internal,
+                format!("packaging '{}' produced no artifact", module.id),
+            )
+        })
+    }
+
+    /// Package the crates of one cargo workspace in a single `cargo package`
+    /// invocation, so cargo verifies a crate against its siblings' unpublished
+    /// versions (cargo 1.90 and newer) instead of looking them up in the
+    /// registry.
+    fn package_set(&self, modules: &[&Module]) -> AppResult<Vec<Artifact>> {
+        let mut workspaces: BTreeMap<PathBuf, (PathBuf, Vec<usize>)> = BTreeMap::new();
+        for (index, module) in modules.iter().enumerate() {
+            let manifest = self.manifest_path(module)?;
+            let metadata = self.cargo_metadata(&manifest)?;
+            workspaces
+                .entry(metadata.workspace_root.into_std_path_buf())
+                .or_insert_with(|| (metadata.target_directory.into_std_path_buf(), Vec::new()))
+                .1
+                .push(index);
+        }
+
+        let mut artifacts = BTreeMap::new();
+        for (workspace_root, (target_directory, members)) in workspaces {
+            let mut args = vec![
                 "package".to_string(),
                 "--manifest-path".to_string(),
-                path.display().to_string(),
+                workspace_root.join("Cargo.toml").display().to_string(),
                 "--allow-dirty".to_string(),
-            ],
-        )?;
-        output.require_success("release tool `cargo`")?;
+            ];
+            for &index in &members {
+                args.push("--package".to_string());
+                args.push(package_name(modules[index]));
+            }
+            self.cargo_with_env(
+                self.working_root(),
+                args,
+                None,
+                MAX_CARGO_OUTPUT_BYTES,
+                CARGO_BUILD_TIMEOUT,
+            )?
+            .require_success("release tool `cargo`")?;
 
-        let artifact = self.target_directory(&path)?.join("package").join(format!(
-            "{}-{}.crate",
-            package_name(module),
-            self.declared_version_required(module)?
-        ));
-        Ok(Artifact::new(artifact))
+            for index in members {
+                let module = modules[index];
+                let artifact = target_directory.join("package").join(format!(
+                    "{}-{}.crate",
+                    package_name(module),
+                    self.declared_version_required(module)?
+                ));
+                artifacts.insert(index, Artifact::new(artifact));
+            }
+        }
+        Ok(artifacts.into_values().collect())
     }
 }
 
@@ -291,7 +336,7 @@ mod tests {
     use super::CargoRegistryTarget;
 
     fn target() -> CargoRegistryTarget {
-        CargoRegistryTarget::new(Arc::new(FakeToolRunner::new()))
+        CargoRegistryTarget::new(Arc::new(FakeToolRunner::new()), "/repo")
     }
 
     fn module() -> Module {

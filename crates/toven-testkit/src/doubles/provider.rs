@@ -202,6 +202,7 @@ impl ConfiguredAdapter for FakeConfiguredAdapter {
 
     fn release_target(
         &self,
+        _project_root: &std::path::Path,
         _reader: &dyn toven_ports::VcsReader,
     ) -> AppResult<Option<Box<dyn ReleaseAdapter>>> {
         Ok(self
@@ -348,7 +349,12 @@ mod tests {
         let response = configured.discover(&request).expect("discovers");
         assert_eq!(response.schema_version, request.schema_version);
         let reader = crate::doubles::FakeVcsReader::new();
-        assert!(configured.release_target(&reader).expect("ok").is_some());
+        assert!(
+            configured
+                .release_target(std::path::Path::new("/repo"), &reader)
+                .expect("ok")
+                .is_some()
+        );
     }
 
     #[test]

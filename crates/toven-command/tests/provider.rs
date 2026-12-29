@@ -115,7 +115,12 @@ fn configure_rejects_modules_without_tasks_or_toolchain() {
 fn command_never_offers_a_release_target() {
     let adapter = configure(DECLARED_MODULES);
     let reader = toven_testkit::doubles::FakeVcsReader::new();
-    assert!(adapter.release_target(&reader).expect("ok").is_none());
+    assert!(
+        adapter
+            .release_target(std::path::Path::new("/repo"), &reader)
+            .expect("ok")
+            .is_none()
+    );
 }
 
 #[test]

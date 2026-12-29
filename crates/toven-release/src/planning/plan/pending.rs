@@ -184,7 +184,9 @@ fn candidate(
     let offline = overrides.offline() || resolved.offline;
     let publish_needed = resolved.publication.publishes_to_registry()
         && !offline
-        && !target.published_versions(module)?.contains(&current);
+        && !target
+            .published_versions(module, &resolved.registry_credentials())?
+            .contains(&current);
     if !tagged && (selected || !publish_needed) {
         return Ok(None);
     }

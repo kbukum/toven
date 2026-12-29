@@ -79,8 +79,8 @@ impl ManifestMutator for CargoRegistryTarget {
                 format!("module '{}' has no manifest to release", module.id),
             )
         })?;
-        let working_root = Self::working_root()?;
-        let path = Self::manifest_path(module)?;
+        let working_root = self.working_root();
+        let path = self.manifest_path(module)?;
         let text = read_string_bounded(&path, MAX_MANIFEST_BYTES)?;
         let mut doc = parse_manifest(&text, &path)?;
 

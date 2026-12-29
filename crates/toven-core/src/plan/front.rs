@@ -19,6 +19,8 @@ use super::overrides::GroupOverrides;
 
 /// Validated shared state produced before a PLAN tail diverges.
 pub struct PlanContext {
+    /// The umbrella project root; module manifest paths are relative to it.
+    pub project_root: AbsPath,
     /// The composed federation (member repos, overlays, groups) the plan spans.
     pub composed: ComposedFederation,
     /// The per-member configured adapters baked by the Configure phase.
@@ -94,6 +96,7 @@ pub fn prepare(
     })?;
 
     Ok(PlanContext {
+        project_root: project_root.clone(),
         composed,
         adapters,
         federation,

@@ -156,20 +156,43 @@ fn default_tag_is_package_at_version() {
 }
 
 #[test]
-fn published_versions_queries_npm_in_the_root() {
+fn published_versions_queries_the_configured_registry_in_the_root() {
     let project = Project::npm(false);
     let runner = FakeToolRunner::new().with_stdout(r#"["0.9.0", "1.0.0"]"#);
     let target = project.target(&runner);
     let versions = target
-        .published_versions(project.module("@scope/core"))
+        .published_versions(
+            project.module("@scope/core"),
+            &credentials(None, Some("https://npm.example.com/")),
+        )
         .expect("versions");
     assert_eq!(versions, vec![Version::new(0, 9, 0), Version::new(1, 0, 0)]);
     let request = &runner.requests()[0];
     assert_eq!(
         request.argv,
-        strings(&["npm", "view", "@scope/core", "versions", "--json"])
+        strings(&[
+            "npm",
+            "view",
+            "@scope/core",
+            "versions",
+            "--json",
+            "--registry",
+            "https://npm.example.com/"
+        ])
     );
     assert_eq!(request.working_dir.as_deref(), Some(project.dir.path()));
+}
+
+#[test]
+fn an_unpublished_module_has_no_published_versions_to_query() {
+    let project = Project::npm(false);
+    let runner = FakeToolRunner::new();
+    let versions = project
+        .target(&runner)
+        .published_versions(project.module("@scope/core"), &credentials(None, None))
+        .expect("versions");
+    assert!(versions.is_empty());
+    assert!(runner.requests().is_empty());
 }
 
 #[test]
