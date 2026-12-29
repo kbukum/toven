@@ -91,7 +91,7 @@ assets = ["dist/core.tar.gz", "dist/SHA256SUMS"]
 [ecosystems.rust.release.sign]
 enabled = true
 signer = "release-bot"
-identity = "https://github.com/OWNER/REPO/.github/workflows/release.yml@.*"
+identity = '^https://github\.com/OWNER/REPO/\.github/workflows/release\.yml@refs/heads/main$'
 issuer = "https://token.actions.githubusercontent.com"
 
 [[ecosystems.rust.release.version_references]]
@@ -340,7 +340,7 @@ signing_key = "release-key"
 [ecosystems.rust.release.sign]
 enabled = true
 signer = "release-bot"
-identity = "https://github.com/OWNER/REPO/.github/workflows/release.yml@.*"
+identity = '^https://github\.com/OWNER/REPO/\.github/workflows/release\.yml@refs/heads/main$'
 issuer = "https://token.actions.githubusercontent.com"
 ```
 
@@ -353,7 +353,7 @@ issuer = "https://token.actions.githubusercontent.com"
 
 `toven release sign` signs the `SHA256SUMS` manifest with cosign and writes the `SHA256SUMS.bundle` sidecar asset — a self-contained Sigstore bundle carrying the signature, certificate, and verification material. With no `signer`, cosign uses the keyless Sigstore default from the ambient OIDC token. A configured but unavailable signer fails the release closed.
 
-`identity` and `issuer` are verification inputs, not secrets. Signing must be enabled when `signer` is set, and blank `signer`, `identity`, or `issuer` values fail validation.
+`identity` and `issuer` are verification inputs, not secrets. cosign matches `identity` as an unanchored regexp, so anchor it with `^` and `$` and name the one ref that may sign: a `@.*` suffix would trust a release workflow run from any branch. Signing must be enabled when `signer` is set, and blank `signer`, `identity`, or `issuer` values fail validation.
 
 ## Artifact assembly and verification
 

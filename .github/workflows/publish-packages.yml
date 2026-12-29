@@ -76,14 +76,33 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Download the release checksums
+      - name: Download the release checksums and signature
         if: steps.gate.outputs.enabled == 'true'
         run: |
           set -euo pipefail
           mkdir -p dist
-          curl -fsSL \
-            -o dist/SHA256SUMS \
-            "https://github.com/${REPO}/releases/download/${VERSION}/SHA256SUMS"
+          for asset in SHA256SUMS SHA256SUMS.bundle; do
+            curl -fsSL \
+              -o "dist/${asset}" \
+              "https://github.com/${REPO}/releases/download/${VERSION}/${asset}"
+          done
+
+      - name: Install cosign
+        if: steps.gate.outputs.enabled == 'true'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v2.6.0
+
+      # The manifests pin the digests in SHA256SUMS, so prove the release
+      # workflow on main signed it before publishing them.
+      - name: Verify the checksums signature
+        if: steps.gate.outputs.enabled == 'true'
+        run: |
+          cosign verify-blob \
+            --bundle dist/SHA256SUMS.bundle \
+            --certificate-identity "https://github.com/${REPO}/.github/workflows/release.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            dist/SHA256SUMS
 
       - name: Render Homebrew and Scoop manifests
         if: steps.gate.outputs.enabled == 'true'

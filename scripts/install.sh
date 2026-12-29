@@ -158,7 +158,7 @@ if command -v cosign >/dev/null 2>&1; then
   curl -fsSL --output "${workdir}/SHA256SUMS.bundle" "${base}/SHA256SUMS.bundle"
   cosign verify-blob \
     --bundle "${workdir}/SHA256SUMS.bundle" \
-    --certificate-identity-regexp "https://github.com/${repo}/.github/workflows/release.yml@.*" \
+    --certificate-identity "https://github.com/${repo}/.github/workflows/release.yml@refs/heads/main" \
     --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
     "${workdir}/SHA256SUMS" >&2
 else

@@ -121,6 +121,8 @@ CI provisions the tools (cosign, cargo-cyclonedx, `cross`) and holds the approva
 
 `verify` runs with `--no-run`: no single hosted runner can execute all five targets (two Linux, two macOS, one Windows), so post-publish verification is signature- and checksum-based across the whole set. The keyless `certificate-identity-regexp` and `certificate-oidc-issuer` it matches come from `[ecosystems.rust.release.sign]` in `toven.toml`, not a hard-coded string.
 
+Only a signature from `release.yml` running on `main` is accepted: the release workflow refuses other refs, and `toven.toml`, the install scripts, and `publish-packages.yml` (which verifies `SHA256SUMS` before rendering any manifest) pin `@refs/heads/main`.
+
 The `publish-packages` job calls `.github/workflows/publish-packages.yml` as a reusable workflow after `publish` and `verify` succeed, rather than binding it to `release: published`. GitHub does not emit event-triggering webhooks for actions taken with the default `GITHUB_TOKEN` (recursion prevention), so a Release the pipeline creates would never fire that event — the package managers would silently stay behind. Calling it in-pipeline keeps the tap and bucket in lock-step with every published release; it is a no-op unless a `HOMEBREW_TAP_TOKEN` secret is configured, and `workflow_dispatch` remains for manual backfill. Its job also runs in the `release` environment, so pushing to the tap and bucket takes its own approval.
 
 ### Repository settings the owner configures
@@ -128,6 +130,7 @@ The `publish-packages` job calls `.github/workflows/publish-packages.yml` as a r
 Workflows cannot set these; configure them once on GitHub.
 
 - The `release` environment: required reviewers, and deployment limited to `main`.
+- Immutable releases, so a published tag and its assets cannot be replaced; the install scripts and `toven driver install` trust release tags.
 - `HOMEBREW_TAP_TOKEN`: a fine-grained token with `contents: write` on the tap and bucket only, stored as a `release` environment secret rather than a repository secret.
 - Branch protection on `main`: require the `CI Status` and `Conventional Commit title` checks.
 

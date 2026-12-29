@@ -72,7 +72,7 @@ try {
         Invoke-WebRequest -Uri "$base/SHA256SUMS.bundle" -OutFile (Join-Path $work 'SHA256SUMS.bundle')
         & cosign verify-blob `
             --bundle (Join-Path $work 'SHA256SUMS.bundle') `
-            --certificate-identity-regexp "https://github.com/$Repo/.github/workflows/release.yml@.*" `
+            --certificate-identity "https://github.com/$Repo/.github/workflows/release.yml@refs/heads/main" `
             --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' `
             (Join-Path $work 'SHA256SUMS')
         if ($LASTEXITCODE -ne 0) { throw "cosign signature verification failed for SHA256SUMS" }

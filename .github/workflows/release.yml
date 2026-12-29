@@ -30,6 +30,14 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Signatures are only trusted from main, so fail a dispatch from any
+      # other ref before building anything.
+      - name: Require the main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::releases are signed and verified only from main, not ${GITHUB_REF}"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

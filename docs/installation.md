@@ -109,7 +109,7 @@ Linux can use `sha256sum --ignore-missing -c SHA256SUMS`. Windows can use `Get-F
 ```bash
 cosign verify-blob \
   --bundle SHA256SUMS.bundle \
-  --certificate-identity-regexp 'https://github.com/kbukum/toven/.github/workflows/release.yml@.*' \
+  --certificate-identity 'https://github.com/kbukum/toven/.github/workflows/release.yml@refs/heads/main' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   SHA256SUMS
 ```
