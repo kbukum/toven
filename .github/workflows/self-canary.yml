@@ -77,13 +77,13 @@ jobs:
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-nextest@0.9.152,cargo-llvm-cov@0.8.5,cargo-audit@0.23.0,ast-grep@0.51.4,mdbook@0.5.4,mdbook-mermaid@0.17.1
+      - name: Install cargo-cyclonedx
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-cyclonedx@0.5.9
+          fallback: none
       - name: Install cargo-deny
         run: cargo install cargo-deny --locked --version 0.19.0
-      - name: Install cargo-cyclonedx
-        # Version-pinned but not `--locked`: cargo-cyclonedx 0.5.9's own
-        # lockfile pins a yanked `xml-rs`, so `--locked` warns and can fail;
-        # resolving fresh picks the current non-yanked patch.
-        run: cargo install cargo-cyclonedx --version 0.5.9
 
       # 1) Build the release binary the same way the release ships it (vendored
       #    OpenSSL so the artifact carries no host OpenSSL dependency), then 2)
@@ -285,10 +285,10 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Install cargo-cyclonedx
-        # Version-pinned but not `--locked`: cargo-cyclonedx 0.5.9's own
-        # lockfile pins a yanked `xml-rs`, so `--locked` warns and can fail;
-        # resolving fresh picks the current non-yanked patch.
-        run: cargo install cargo-cyclonedx --version 0.5.9
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-cyclonedx@0.5.9
+          fallback: none
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
