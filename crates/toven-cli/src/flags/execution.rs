@@ -25,6 +25,11 @@ pub struct ExecutionArgs {
     /// cwd).
     #[arg(long, global = true, value_name = "PATH")]
     pub config: Option<PathBuf>,
+    /// Let `toven.toml` pick the programs Toven runs while planning (driver
+    /// path pins and toolchain probe programs). Only for repositories you
+    /// trust.
+    #[arg(long, global = true)]
+    pub trust_config: bool,
     /// Output format: `human` tables or machine-readable `jsonl` (defaults to the
     /// `[toven].report` setting).
     #[arg(long, global = true, value_name = "FORMAT")]
@@ -175,6 +180,7 @@ impl ExecutionArgs {
         group.extend(task.group);
         Self {
             config: task.config.or(self.config),
+            trust_config: self.trust_config || task.trust_config,
             output: task.output.or(self.output),
             color: task.color.or(self.color),
             view: task.view.or(self.view),

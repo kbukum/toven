@@ -48,6 +48,6 @@ toven driver list --auto-install
 go = { version = "0.4.1" }
 ```
 
-A pin makes `driver install`, `federation sync`, and `--auto-install` install that exact version. Use pins for reproducible provisioning.
+A pin makes `driver install`, `federation sync`, and `--auto-install` install that exact version. Use pins for reproducible provisioning. A pin to a driver path (`driver = "…"` or `[toven.drivers] <id> = "…"`) runs that file, so it also needs [`--trust-config`](README.md#trust-the-configuration).
 
 See [federation](federation.md) for provisioning across composed member repositories.

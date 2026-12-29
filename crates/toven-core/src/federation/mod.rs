@@ -25,6 +25,7 @@
 //! - [`project`] — open one deduped rskit-git reader/writer per member repo.
 //! - [`member_repo`] — release-agnostic per-member repo VCS handles.
 //! - [`spine`] — the N-member Configure → Discover spine that unions members.
+//! - [`trust`] — refusing repository config that picks programs for planning.
 
 pub mod baseline;
 pub mod compose;
@@ -39,6 +40,7 @@ pub mod remote;
 pub mod resolve;
 pub mod serve;
 pub mod spine;
+pub mod trust;
 
 pub use baseline::{MemberVcsReaders, OpenMemberVcsReaders};
 pub use project::open_project_vcs;
@@ -51,3 +53,4 @@ pub use resolve::{
 };
 pub use serve::{serve, serve_wizard};
 pub use spine::member_ecosystem_adapters;
+pub use trust::require_trusted_programs;

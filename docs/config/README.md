@@ -263,7 +263,7 @@ label = "npm"
 | `modules[].manifest` | string | None | Informational manifest path |
 | `modules[].depends_on` | string list | `[]` | Other declared command modules this module depends on |
 | `modules[].capabilities` | string list | `[]` | Capabilities this module provides, matched by a task's `requires` |
-| `toolchain.program` | string | Each task's own program | Program used for toolchain probing. Without it, each task probes its `argv[0]` with `--version`, except a path such as `scripts/check.sh`, which is never run to probe |
+| `toolchain.program` | string | Each task's own program | Program used for toolchain probing. Without it, each task probes its `argv[0]` with `--version`, except a path such as `scripts/check.sh`, which is never run to probe. A path, or `args` other than a version flag, needs [`--trust-config`](../commands/README.md#trust-the-configuration) |
 | `toolchain.args` | string list | `[]` | Probe arguments |
 | `toolchain.label` | string | `program` | Human-readable diagnostic label |
 

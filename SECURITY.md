@@ -53,6 +53,7 @@ Do **not** open a public GitHub issue for security reports.
 Toven runs against untrusted repositories and forwards user-authored commands, so the main security boundary is the CLI input surface:
 
 - **Untrusted inputs:** `toven.toml`, repository files, and passthrough argv are treated as untrusted. Strict config loading rejects unknown fields early, and project roots are resolved relative to the config file.
+- **Programs chosen by configuration:** driver path pins and custom toolchain probes run during planning, so they are refused unless the user passes [`--trust-config`](docs/commands/README.md#trust-the-configuration). Ecosystem tools still honor repository files such as `rust-toolchain.toml`.
 - **argv-first execution:** generated commands are argument vectors by default; shell execution must be opted into explicitly, never inferred.
 - **Cache integrity:** cache records only suppress work after a successful verification — a cache hit never fabricates a success that did not happen.
 - **No secret leakage:** Toven does not log secrets and bounds the input/output it captures from subprocesses.

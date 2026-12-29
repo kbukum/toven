@@ -52,6 +52,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -125,6 +126,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -191,6 +193,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -256,6 +259,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -328,6 +332,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -392,6 +397,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -456,6 +462,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -520,6 +527,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -584,6 +592,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -648,6 +657,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -712,6 +722,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -776,6 +787,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -840,6 +852,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -904,6 +917,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -968,6 +982,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1032,6 +1047,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1096,6 +1112,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1160,6 +1177,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1304,6 +1322,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1368,6 +1387,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1433,6 +1453,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1497,6 +1518,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1562,6 +1584,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1626,6 +1649,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1690,6 +1714,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1754,6 +1779,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1818,6 +1844,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1882,6 +1909,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -1946,6 +1974,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -2013,6 +2042,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
 '--ensure[Turn any missing tool into a hard failure\: exit with a typed error naming the gaps instead of only reporting them (report-only is the secure-by-default otherwise). \`doctor\` never installs tools; the global \`--auto-install\` flag is accepted as an equivalent]' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -2077,6 +2107,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -2142,6 +2173,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -2207,6 +2239,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -2279,6 +2312,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -2344,6 +2378,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -2440,6 +2475,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -2512,6 +2548,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -2576,6 +2613,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -2672,6 +2710,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -2744,6 +2783,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -2808,6 +2848,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \
@@ -2872,6 +2913,7 @@ advisory\:"Measure and report the shortfall without failing"))' \
 '--root=[Init only\: project root to onboard against]:PATH:_files' \
 '--format=[Graph only\: dependency-graph rendering format]:FORMAT:((text\:"Indented adjacency text"
 dot\:"Graphviz DOT"))' \
+'--trust-config[Let \`toven.toml\` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust]' \
 '--dry-run[Preview what would run, without executing anything]' \
 '--explain[Preview what would run, with the reasoning for each unit]' \
 '--fail-fast[Stop scheduling after the first failure (when running tasks only)]' \

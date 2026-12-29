@@ -30,6 +30,7 @@ pub fn gate(cli: &Cli) -> AppResult<()> {
     gate_bump_flags(cli, verb, mutating_release)?;
     gate_init_flags(cli, verb, is_init)?;
     gate_coverage_flags(cli, verb, is_coverage)?;
+    gate_trust_flag(cli, verb)?;
     if cli.format.is_some() && !is_graph {
         return Err(only_applies("--format", "toven graph", verb));
     }
@@ -145,6 +146,21 @@ pub fn gate(cli: &Cli) -> AppResult<()> {
     // `--module`/`--workspace`/`--with-dependents` shape explicit selection — both
     // belong to the same selection verbs; other verbs would ignore them.
     gate_selection_flags(cli, verb)?;
+    Ok(())
+}
+
+/// Reject `--trust-config` on verbs that never load `toven.toml`.
+fn gate_trust_flag(cli: &Cli, verb: &str) -> AppResult<()> {
+    let loads_config = !matches!(
+        cli.command,
+        Command::Init | Command::Completions { .. } | Command::CommitLint { .. }
+    );
+    if cli.execution.trust_config && !loads_config {
+        return Err(AppError::invalid_input(
+            "flags",
+            format!("`--trust-config` does not apply to `toven {verb}`"),
+        ));
+    }
     Ok(())
 }
 
