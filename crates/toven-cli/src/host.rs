@@ -15,7 +15,7 @@ use std::sync::Arc;
 use rskit_errors::{AppError, AppResult, ErrorCode};
 use rskit_util::time::{Clock, FixedClock, SharedClock, system_clock};
 use toven_core::config::{CanonicalRegistry, Document, ReportFormat, load};
-use toven_core::federation::{OpenMemberVcsReaders, open_project_vcs};
+use toven_core::federation::{OpenMemberVcsReaders, open_project_vcs, require_trusted_programs};
 use toven_core::vcs::BaselineFlags;
 use toven_engine::cache;
 use toven_engine::output::PassingOutput;
@@ -106,10 +106,17 @@ pub(crate) fn discover_config(explicit: Option<&Path>) -> AppResult<PathBuf> {
 /// Load and validate the project at `config_path` against the compiled-in
 /// `providers`.
 ///
+/// Unless `trust_config` is set, a configuration that picks programs to run
+/// while planning is refused.
+///
 /// # Errors
-/// Propagates config parse/validation/dispatch failures and workspace-root
-/// resolution failures.
-pub(crate) fn load_project(config_path: &Path, providers: &[&dyn Provider]) -> AppResult<Project> {
+/// Propagates config parse/validation/dispatch failures, workspace-root
+/// resolution failures, and untrusted program choices.
+pub(crate) fn load_project(
+    config_path: &Path,
+    providers: &[&dyn Provider],
+    trust_config: bool,
+) -> AppResult<Project> {
     let loaded_ids = providers
         .iter()
         .map(|provider| provider.ecosystem_id().clone())
@@ -123,6 +130,9 @@ pub(crate) fn load_project(config_path: &Path, providers: &[&dyn Provider]) -> A
         .ok_or_else(|| AppError::invalid_input("config", "config path has no parent directory"))?;
     let root = config_dir.join(&loaded.document.project.root);
     let project_root = AbsPath::new(absolute(&root)?)?;
+    if !trust_config {
+        require_trusted_programs(&project_root, &loaded.document, &loaded_ids, &canonical)?;
+    }
 
     Ok(Project {
         document: loaded.document,
@@ -341,7 +351,7 @@ mod tests {
     #[test]
     fn load_project_on_a_missing_config_fails() {
         let missing = Path::new("/tmp/toven-host-missing-config/toven.toml");
-        assert!(load_project(missing, &[]).is_err());
+        assert!(load_project(missing, &[], false).is_err());
     }
 
     #[test]

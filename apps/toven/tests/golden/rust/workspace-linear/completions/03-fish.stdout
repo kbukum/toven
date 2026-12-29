@@ -1,6 +1,6 @@
 # Print an optspec for argparse to handle cmd's options that are independent of any subcommand.
 function __fish_toven_global_optspecs
-    string join \n config= output= color= view= dry-run explain fail-fast no-cache refresh timeout= j/jobs= compute-budget= base= merge-base module= workspace= group= dependents dependencies watch watch-debounce-ms= v/verbose q/quiet no-push patch= minor= major= set-version= pre= offline out-dir= target= binary= download no-run line= function= region= changed-line= enforcement= force= root= non-interactive yes print format= auto-install h/help V/version
+    string join \n config= trust-config output= color= view= dry-run explain fail-fast no-cache refresh timeout= j/jobs= compute-budget= base= merge-base module= workspace= group= dependents dependencies watch watch-debounce-ms= v/verbose q/quiet no-push patch= minor= major= set-version= pre= offline out-dir= target= binary= download no-run line= function= region= changed-line= enforcement= force= root= non-interactive yes print format= auto-install h/help V/version
 end
 
 function __fish_toven_needs_command
@@ -60,6 +60,7 @@ complete -c toven -n "__fish_toven_needs_command" -l force -d 'Init only: regene
 complete -c toven -n "__fish_toven_needs_command" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_needs_command" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_needs_command" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_needs_command" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_needs_command" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_needs_command" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -138,6 +139,7 @@ complete -c toven -n "__fish_toven_using_subcommand run" -l force -d 'Init only:
 complete -c toven -n "__fish_toven_using_subcommand run" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand run" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand run" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand run" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand run" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand run" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -194,6 +196,7 @@ complete -c toven -n "__fish_toven_using_subcommand plan" -l force -d 'Init only
 complete -c toven -n "__fish_toven_using_subcommand plan" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand plan" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand plan" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand plan" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand plan" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand plan" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -250,6 +253,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and not __fish_seen
 complete -c toven -n "__fish_toven_using_subcommand release; and not __fish_seen_subcommand_from plan status tag bump publish readiness sbom depgraphs package checksums sign verify image provenance help" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and not __fish_seen_subcommand_from plan status tag bump publish readiness sbom depgraphs package checksums sign verify image provenance help" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and not __fish_seen_subcommand_from plan status tag bump publish readiness sbom depgraphs package checksums sign verify image provenance help" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and not __fish_seen_subcommand_from plan status tag bump publish readiness sbom depgraphs package checksums sign verify image provenance help" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and not __fish_seen_subcommand_from plan status tag bump publish readiness sbom depgraphs package checksums sign verify image provenance help" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and not __fish_seen_subcommand_from plan status tag bump publish readiness sbom depgraphs package checksums sign verify image provenance help" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -321,6 +325,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from plan" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from plan" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from plan" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from plan" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from plan" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from plan" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -377,6 +382,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from status" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from status" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from status" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from status" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from status" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from status" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -433,6 +439,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from tag" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from tag" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from tag" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from tag" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from tag" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from tag" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -489,6 +496,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from bump" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from bump" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from bump" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from bump" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from bump" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from bump" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -545,6 +553,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from publish" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from publish" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from publish" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from publish" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from publish" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from publish" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -601,6 +610,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from readiness" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from readiness" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from readiness" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from readiness" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from readiness" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from readiness" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -657,6 +667,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from sbom" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from sbom" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from sbom" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from sbom" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from sbom" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from sbom" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -713,6 +724,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from depgraphs" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from depgraphs" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from depgraphs" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from depgraphs" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from depgraphs" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from depgraphs" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -769,6 +781,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from package" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from package" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from package" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from package" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from package" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from package" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -825,6 +838,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from checksums" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from checksums" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from checksums" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from checksums" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from checksums" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from checksums" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -881,6 +895,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from sign" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from sign" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from sign" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from sign" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from sign" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from sign" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -937,6 +952,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from verify" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from verify" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from verify" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from verify" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from verify" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from verify" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -993,6 +1009,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from image" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from image" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from image" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from image" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from image" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from image" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1049,6 +1066,7 @@ complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_sub
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from provenance" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from provenance" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from provenance" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from provenance" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from provenance" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand release; and __fish_seen_subcommand_from provenance" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1120,6 +1138,7 @@ complete -c toven -n "__fish_toven_using_subcommand coverage" -l force -d 'Init 
 complete -c toven -n "__fish_toven_using_subcommand coverage" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand coverage" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand coverage" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand coverage" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand coverage" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand coverage" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1176,6 +1195,7 @@ complete -c toven -n "__fish_toven_using_subcommand explain" -l force -d 'Init o
 complete -c toven -n "__fish_toven_using_subcommand explain" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand explain" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand explain" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand explain" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand explain" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand explain" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1232,6 +1252,7 @@ complete -c toven -n "__fish_toven_using_subcommand init" -l force -d 'Init only
 complete -c toven -n "__fish_toven_using_subcommand init" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand init" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand init" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand init" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand init" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand init" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1288,6 +1309,7 @@ complete -c toven -n "__fish_toven_using_subcommand affected" -l force -d 'Init 
 complete -c toven -n "__fish_toven_using_subcommand affected" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand affected" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand affected" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand affected" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand affected" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand affected" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1344,6 +1366,7 @@ complete -c toven -n "__fish_toven_using_subcommand modules" -l force -d 'Init o
 complete -c toven -n "__fish_toven_using_subcommand modules" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand modules" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand modules" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand modules" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand modules" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand modules" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1400,6 +1423,7 @@ complete -c toven -n "__fish_toven_using_subcommand list" -l force -d 'Init only
 complete -c toven -n "__fish_toven_using_subcommand list" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand list" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand list" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand list" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand list" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand list" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1456,6 +1480,7 @@ complete -c toven -n "__fish_toven_using_subcommand ls" -l force -d 'Init only: 
 complete -c toven -n "__fish_toven_using_subcommand ls" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand ls" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand ls" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand ls" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand ls" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand ls" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1512,6 +1537,7 @@ complete -c toven -n "__fish_toven_using_subcommand groups" -l force -d 'Init on
 complete -c toven -n "__fish_toven_using_subcommand groups" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand groups" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand groups" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand groups" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand groups" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand groups" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1568,6 +1594,7 @@ complete -c toven -n "__fish_toven_using_subcommand graph" -l force -d 'Init onl
 complete -c toven -n "__fish_toven_using_subcommand graph" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand graph" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand graph" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand graph" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand graph" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand graph" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1624,6 +1651,7 @@ complete -c toven -n "__fish_toven_using_subcommand deps" -l force -d 'Init only
 complete -c toven -n "__fish_toven_using_subcommand deps" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand deps" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand deps" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand deps" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand deps" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand deps" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1680,6 +1708,7 @@ complete -c toven -n "__fish_toven_using_subcommand tasks" -l force -d 'Init onl
 complete -c toven -n "__fish_toven_using_subcommand tasks" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand tasks" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand tasks" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand tasks" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand tasks" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand tasks" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1738,6 +1767,7 @@ complete -c toven -n "__fish_toven_using_subcommand doctor" -l root -d 'Init onl
 complete -c toven -n "__fish_toven_using_subcommand doctor" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
 complete -c toven -n "__fish_toven_using_subcommand doctor" -l ensure -d 'Turn any missing tool into a hard failure: exit with a typed error naming the gaps instead of only reporting them (report-only is the secure-by-default otherwise). `doctor` never installs tools; the global `--auto-install` flag is accepted as an equivalent'
+complete -c toven -n "__fish_toven_using_subcommand doctor" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand doctor" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand doctor" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand doctor" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1794,6 +1824,7 @@ complete -c toven -n "__fish_toven_using_subcommand commit-lint" -l force -d 'In
 complete -c toven -n "__fish_toven_using_subcommand commit-lint" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand commit-lint" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand commit-lint" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand commit-lint" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand commit-lint" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand commit-lint" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1850,6 +1881,7 @@ complete -c toven -n "__fish_toven_using_subcommand completions" -l force -d 'In
 complete -c toven -n "__fish_toven_using_subcommand completions" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand completions" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand completions" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand completions" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand completions" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand completions" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1906,6 +1938,7 @@ complete -c toven -n "__fish_toven_using_subcommand driver; and not __fish_seen_
 complete -c toven -n "__fish_toven_using_subcommand driver; and not __fish_seen_subcommand_from install list help" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand driver; and not __fish_seen_subcommand_from install list help" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand driver; and not __fish_seen_subcommand_from install list help" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand driver; and not __fish_seen_subcommand_from install list help" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand driver; and not __fish_seen_subcommand_from install list help" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand driver; and not __fish_seen_subcommand_from install list help" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -1965,6 +1998,7 @@ complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subc
 complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subcommand_from install" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subcommand_from install" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subcommand_from install" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subcommand_from install" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subcommand_from install" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subcommand_from install" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -2021,6 +2055,7 @@ complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subc
 complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subcommand_from list" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subcommand_from list" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subcommand_from list" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subcommand_from list" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subcommand_from list" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand driver; and __fish_seen_subcommand_from list" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -2080,6 +2115,7 @@ complete -c toven -n "__fish_toven_using_subcommand federation; and not __fish_s
 complete -c toven -n "__fish_toven_using_subcommand federation; and not __fish_seen_subcommand_from sync status help" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand federation; and not __fish_seen_subcommand_from sync status help" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand federation; and not __fish_seen_subcommand_from sync status help" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand federation; and not __fish_seen_subcommand_from sync status help" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand federation; and not __fish_seen_subcommand_from sync status help" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand federation; and not __fish_seen_subcommand_from sync status help" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -2139,6 +2175,7 @@ complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_
 complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_subcommand_from sync" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_subcommand_from sync" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_subcommand_from sync" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_subcommand_from sync" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_subcommand_from sync" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_subcommand_from sync" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -2195,6 +2232,7 @@ complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_
 complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_subcommand_from status" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_subcommand_from status" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_subcommand_from status" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_subcommand_from status" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_subcommand_from status" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand federation; and __fish_seen_subcommand_from status" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -2254,6 +2292,7 @@ complete -c toven -n "__fish_toven_using_subcommand cache; and not __fish_seen_s
 complete -c toven -n "__fish_toven_using_subcommand cache; and not __fish_seen_subcommand_from stats clean path help" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand cache; and not __fish_seen_subcommand_from stats clean path help" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand cache; and not __fish_seen_subcommand_from stats clean path help" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand cache; and not __fish_seen_subcommand_from stats clean path help" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand cache; and not __fish_seen_subcommand_from stats clean path help" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand cache; and not __fish_seen_subcommand_from stats clean path help" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -2314,6 +2353,7 @@ complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subco
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from stats" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from stats" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from stats" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from stats" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from stats" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from stats" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -2370,6 +2410,7 @@ complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subco
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from clean" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from clean" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from clean" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from clean" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from clean" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from clean" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'
@@ -2426,6 +2467,7 @@ complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subco
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from path" -l root -d 'Init only: project root to onboard against' -r -F
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from path" -l format -d 'Graph only: dependency-graph rendering format' -r -f -a "text\t'Indented adjacency text'
 dot\t'Graphviz DOT'"
+complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from path" -l trust-config -d 'Let `toven.toml` pick the programs Toven runs while planning (driver path pins and toolchain probe programs). Only for repositories you trust'
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from path" -l dry-run -d 'Preview what would run, without executing anything'
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from path" -l explain -d 'Preview what would run, with the reasoning for each unit'
 complete -c toven -n "__fish_toven_using_subcommand cache; and __fish_seen_subcommand_from path" -l fail-fast -d 'Stop scheduling after the first failure (when running tasks only)'

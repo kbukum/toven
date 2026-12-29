@@ -54,6 +54,16 @@ Commands search upward from the current directory for `toven.toml`. Pass `--conf
 toven --config path/to/toven.toml modules
 ```
 
+## Trust the configuration
+
+Planning runs out-of-process drivers and toolchain probes. Toven refuses a `toven.toml` (or a member's) that picks those programs itself: a `driver` path pin, a `[toven.drivers]` path, or a `toolchain` probe that names a program by path or passes anything but `--version`, `-V`, or `-version`. After reviewing the configuration, pass `--trust-config`:
+
+```bash
+toven --trust-config plan test
+```
+
+Drivers found on `PATH` need no flag. Trust is not a sandbox: ecosystem tools still honor repository files, such as a `rust-toolchain.toml` `path` or a Yarn `yarnPath`, while Toven probes and discovers, and tasks run repository code by design.
+
 ## Task passthrough
 
 For a bare task command, Toven consumes recognized options right after the task name, in the same forms `toven run` accepts. The first unrecognized token starts task argv passthrough.
@@ -89,6 +99,7 @@ JSONL mode reserves stdout for one JSON object per line. Human framing stays on 
 | Option | Effect |
 | --- | --- |
 | `--config <PATH>` | Load a specific `toven.toml` |
+| `--trust-config` | Let the configuration [pick programs run while planning](#trust-the-configuration) |
 | `--output human\|jsonl` | Select human tables or machine-readable JSONL |
 | `--color auto\|always\|never` | Control human status color |
 | `-v`, `--verbose` | Increase human verbosity on execution verbs; repeatable |

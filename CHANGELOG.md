@@ -21,6 +21,7 @@ All notable changes to Toven are documented here. The format is based on [Keep a
 
 ### Security
 
+- **Breaking:** planning no longer runs programs that `toven.toml` or a member config picks. Driver path pins (`ecosystems.<id>.driver`, `[toven.drivers]` paths) and toolchain probes that name a program by path or pass anything but a version flag are refused unless you pass the new `--trust-config` flag.
 - Release signatures are accepted only from the release workflow on `main`. The install scripts and `toven.toml` previously accepted any ref, and `publish-packages.yml` did not verify the signature before writing the Homebrew and Scoop manifests.
 - Workflows install `cargo-cyclonedx` from a checksum-verified release binary instead of building it unlocked with `cargo install`, so no unpinned dependency runs in the job that holds the signing token. A repository check rejects `cargo install` without `--locked` in workflows.
 - `toven driver install`, `federation sync`, and `--auto-install` no longer run `cargo install toven-<id>` from crates.io, where those names are unclaimed. They build the `rust`, `go`, or `js` driver from the official repository's `v<version>` tag, from your home directory so repository toolchain files do not apply. **Breaking:** other ecosystem ids are rejected, a `version` pin must be an exact semantic version, and the Rust driver is looked up on `PATH` as `toven-rs` (not `toven-rust`).

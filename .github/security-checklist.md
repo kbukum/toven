@@ -12,8 +12,9 @@ Security properties of the Toven CLI, its GitHub Action, and its release pipelin
 | Unknown config keys are rejected | `git_section_rejects_unknown_keys` and `unknown_group_key_is_rejected` in `toven-core` |
 | Module and output paths cannot escape their root | `repo_path_rejects_absolute_and_traversal` (`toven-model`), `validate_rejects_outputs_outside_the_module` and `member_prefix_rejects_a_root_outside_the_umbrella` (`toven-core`) |
 | Shell execution only when the config asks for it | Review |
+| Planning refuses config that picks a program unless `--trust-config` is passed | `a_declared_toolchain_program_needs_trust` and `driver_path_pins_need_trust_in_members_too` (`apps/toven`) |
 
-Planning is not a sandbox: it runs toolchain probes and federation drivers that repository configuration can influence. Nothing proves that planning an untrusted repository is safe.
+Planning is not a sandbox: ecosystem tools still honor repository files (a `rust-toolchain.toml` `path`, a Yarn `yarnPath`) while Toven probes and discovers. Nothing proves that planning an untrusted repository is safe.
 
 ## Processes and secrets
 

@@ -379,7 +379,12 @@ fn dispatch_task(
     // The trailing flags arrive inside `Command::External`, so `gate` never saw
     // them: check the merged set before loading the project.
     let execution = cli.execution.clone().for_task(invocation.flags)?;
-    let project = load_with_config(providers, execution.config.as_deref(), true)?;
+    let project = load_with_config(
+        providers,
+        execution.config.as_deref(),
+        execution.trust_config,
+        true,
+    )?;
     run_tasks(
         providers,
         supervisor,
@@ -482,6 +487,7 @@ fn load(
     load_with_config(
         providers,
         cli.execution.config.as_deref(),
+        cli.execution.trust_config,
         warn_task_dispatch_collisions,
     )
 }
@@ -491,10 +497,11 @@ fn load(
 fn load_with_config(
     providers: &[&dyn Provider],
     config: Option<&std::path::Path>,
+    trust_config: bool,
     warn_task_dispatch_collisions: bool,
 ) -> AppResult<Project> {
     let config_path = host::discover_config(config)?;
-    let project = host::load_project(&config_path, providers)?;
+    let project = host::load_project(&config_path, providers, trust_config)?;
     let sets = project.document.sets.keys().map(String::as_str);
     collision::reject_set_clashes(sets, [])?;
     if warn_task_dispatch_collisions {
